@@ -4,26 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Santex Express - ERP Tizimi</title>
+    <meta name="theme-color" content="#0891b2">
+    <link rel="icon" href="icon-192.png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="fa.css">
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0891b2">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="Santex Express">
-    <link rel="icon" href="icon-192.png">
-    <link rel="apple-touch-icon" href="icon-192.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
         html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-        body { font-family: 'Inter', sans-serif; }
+        body { font-family: 'Segoe UI', system-ui, Roboto, Arial, sans-serif; }
         .sidebar { transition: all 0.3s ease; }
         .page { display: none; animation: fadeIn 0.3s; }
         .page.active { display: block; }
@@ -37,12 +27,23 @@
         .low-stock { border-left: 4px solid #ef4444; }
         .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         #sidebar.sidebar-collapsed { width: 0; }
+        button, select, .product-card { cursor: pointer; }
+        td.text-right { white-space: nowrap; }
+        #modalContent label input { font-size: 1rem; color: #1e293b; margin-top: 2px; }
+        button:disabled { cursor: default; opacity: .6; }
+        #receiptPrintArea { display: none; }
         @media print {
-            .no-print { display: none !important; }
-            .print-only { display: block !important; }
-            body { background: white; }
+            @page { margin: 3mm; }
+            html, body { height: auto; overflow: visible; background: white; }
+            .no-print, #sidebar, #sidebarEdgeToggle, #toastContainer, #app header { display: none !important; }
             body.printing-receipt > *:not(#receiptPrintArea) { display: none !important; }
-            body.printing-receipt #receiptPrintArea { display: block !important; width: 280px; margin: 0 auto; font-family: 'Courier New', monospace; }
+            body.printing-receipt #receiptPrintArea { display: block !important; width: 100%; max-width: 72mm; margin: 0 auto; color: #000; }
+            body.printing-receipt #receiptPrintArea * { color: #000 !important; }
+            body:not(.printing-receipt) #modalOverlay { display: none !important; }
+            #app, #app main, #contentArea { display: block !important; height: auto !important; overflow: visible !important; background: white; }
+            #reportContent { border: 0; box-shadow: none; padding: 0; }
+            #reportContent table { font-size: 11px; }
+            .print-only { display: block !important; }
         }
         .print-only { display: none; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -54,19 +55,19 @@
 
 <!-- LOGIN -->
 
-<div id="loginPage" class="min-h-[100dvh] flex items-center justify-center bg-gradient-to-br from-cyan-600 to-blue-700">
+<div id="loginPage" class="hidden min-h-[100dvh] flex items-center justify-center bg-gradient-to-br from-cyan-600 to-blue-700">
     <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md mx-4">
         <div class="text-center mb-8">
             <div class="w-16 h-16 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4 shadow-lg">
                 <i class="fas fa-faucet text-white text-2xl"></i>
             </div>
-            <h1 class="text-2xl font-bold text-slate-800">Santex Express</h1>
+            <h1 class="shop-name text-2xl font-bold text-slate-800">Santex Express</h1>
             <p class="text-slate-500 text-sm mt-1">ERP Tizimi</p>
         </div>
         <div class="space-y-4">
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">Email</label>
-                <input type="email" id="loginEmail" autocomplete="username" placeholder="email@santex.uz" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                <label class="block text-sm font-medium text-slate-700 mb-1">Login</label>
+                <input type="text" id="loginEmail" autocomplete="username" placeholder="Login" onkeydown="if(event.key==='Enter') document.getElementById('loginPass').focus()" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">Parol</label>
@@ -77,8 +78,25 @@
             </button>
         </div>
         <div class="mt-4 text-center text-xs text-slate-400">
-            Hisobingiz yo'qmi? Administratorga murojaat qiling.
+            Parol esdan chiqdimi? Dastur papkasidagi «Parolni_tiklash» faylini oching.
         </div>
+    </div>
+</div>
+
+<!-- BIRINCHI MARTA SOZLASH -->
+<div id="setupPage" class="hidden min-h-[100dvh] flex items-center justify-center bg-gradient-to-br from-cyan-600 to-blue-700">
+    <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-md mx-4 space-y-3">
+        <h1 class="text-2xl font-bold text-slate-800">Xush kelibsiz!</h1>
+        <p class="text-slate-500 text-sm">O'zingiz uchun administrator hisobini yarating. Bu faqat bir marta so'raladi.</p>
+        <input id="setCode" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none" placeholder="O'rnatish kodi (SQL natijasida chiqadi)" autocomplete="off">
+        <input id="setShop" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none" placeholder="Do'kon nomi" value="Santex Express">
+        <input id="setName" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none" placeholder="Ismingiz">
+        <input id="setLogin" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none" placeholder="Login (masalan: admin)" autocomplete="username">
+        <input id="setPass" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none" type="password" placeholder="Parol (kamida 6 ta belgi)" autocomplete="new-password">
+        <input id="setPass2" class="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none" type="password" placeholder="Parolni qayta yozing" autocomplete="new-password" onkeydown="if(event.key==='Enter') doSetup()">
+        <label id="setImportBox" class="hidden flex items-start gap-2 text-sm text-slate-600"><input type="checkbox" id="setImport" class="mt-1"><span>Eski saytdagi ma'lumotlarni ko'chirib olish</span></label>
+        <label class="flex items-start gap-2 text-sm text-slate-600"><input type="checkbox" id="setDemo" class="mt-1"><span>Sinab ko'rish uchun namuna mahsulotlar bilan boshlash (keyin tozalab yuborasiz)</span></label>
+        <button id="setupBtn" onclick="doSetup()" class="w-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white py-2.5 rounded-lg font-medium shadow-lg">Boshlash</button>
     </div>
 </div>
 
@@ -94,7 +112,7 @@
                     <i class="fas fa-faucet text-white"></i>
                 </div>
                 <div>
-                    <h2 class="font-bold text-lg leading-tight">Santex Express</h2>
+                    <h2 class="shop-name font-bold text-lg leading-tight">Santex Express</h2>
                     <p class="text-xs text-slate-400">ERP Tizimi</p>
                 </div>
             </div>
@@ -122,11 +140,11 @@
             <button onclick="navTo('reports')" class="nav-btn admin-only w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition hover:bg-slate-800 text-slate-300 hover:text-white group" data-page="reports">
                 <i class="fas fa-file-alt w-5 text-center group-hover:text-cyan-400"></i><span>Hisobotlar</span>
             </button>
+            <button onclick="openSettingsModal()" class="nav-btn admin-only w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition hover:bg-slate-800 text-slate-300 hover:text-white group">
+                <i class="fas fa-gear w-5 text-center group-hover:text-cyan-400"></i><span>Sozlamalar</span>
+            </button>
         </nav>
         <div class="px-4 pb-2">
-            <button id="installAppBtn" onclick="installApp()" class="hidden w-full flex items-center justify-center gap-2 px-3 py-2 mb-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium transition">
-                <i class="fas fa-download"></i> Ilovani o'rnatish
-            </button>
             <div id="syncStatus" class="text-[11px] text-slate-500 flex items-center gap-1.5 px-2 py-1"></div>
         </div>
         <div class="p-4 border-t border-slate-800">
@@ -136,7 +154,7 @@
                     <p class="text-sm font-medium truncate" id="sidebarUserName">...</p>
                     <p class="text-xs text-slate-400" id="sidebarUserRole">Santex Express</p>
                 </div>
-                <button onclick="logout()" class="text-slate-400 hover:text-white transition"><i class="fas fa-sign-out-alt"></i></button>
+                <button onclick="logout()" title="Chiqish" class="text-slate-400 hover:text-white transition"><i class="fas fa-sign-out-alt"></i></button>
             </div>
         </div>
       </div>
@@ -152,7 +170,7 @@
     <main class="flex-1 flex flex-col h-full overflow-hidden bg-slate-50 relative">
         <header class="md:hidden bg-white border-b border-slate-200 p-4 flex items-center justify-between">
             <button onclick="toggleSidebar()" class="text-slate-600"><i class="fas fa-bars text-xl"></i></button>
-            <h2 class="font-bold text-slate-800">Santex Express</h2>
+            <h2 class="shop-name font-bold text-slate-800">Santex Express</h2>
             <div class="w-8"></div>
         </header>
         <div class="flex-1 overflow-auto p-4 md:p-8" id="contentArea">
@@ -199,11 +217,11 @@
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
                     <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                         <h3 class="font-bold text-slate-800 mb-4">Sotuv dinamikasi (oxirgi 7 kun)</h3>
-                        <canvas id="salesChart" height="100"></canvas>
+                        <div id="salesChart"></div>
                     </div>
                     <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
                         <h3 class="font-bold text-slate-800 mb-4">Kategoriya bo'yicha</h3>
-                        <canvas id="categoryChart" height="200"></canvas>
+                        <div id="categoryChart"></div>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -227,23 +245,23 @@
             <div id="page-pos" class="page h-full">
                 <div class="flex flex-col lg:flex-row gap-4 lg:gap-6 h-full min-h-0">
                     <div class="flex flex-col min-h-0 basis-0 flex-[2] lg:flex-1">
-                        <div class="flex gap-1.5 sm:gap-3 mb-3 flex-shrink-0">
+                        <div class="flex gap-2 sm:gap-3 mb-3 flex-shrink-0">
                             <div class="flex-1 relative min-w-0">
                                 <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                                <input type="text" id="posSearch" placeholder="Mahsulot yoki shtrix-kod (F2)" oninput="filterPosProducts()" onkeydown="posSearchKey(event)" class="w-full pl-9 sm:pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none">
+                                <input type="text" id="posSearch" autocomplete="off" placeholder="Nomi yoki shtrix-kod (F2)" oninput="filterPosProducts()" onkeydown="posSearchKey(event)" class="w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none">
                             </div>
-                            <select id="posCategory" onchange="filterPosProducts()" class="w-20 sm:w-auto flex-shrink-0 px-1.5 sm:px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none bg-white text-xs sm:text-sm"></select>
-                            <button onclick="openBarcodeScannerModal()" class="flex-shrink-0 w-10 sm:w-auto flex items-center justify-center sm:px-4 py-2.5 border border-cyan-300 text-cyan-700 rounded-xl hover:bg-cyan-50 text-sm font-medium" title="Shtrix-kod skaner">
-                                <i class="fas fa-barcode"></i><span class="hidden sm:inline ml-1">Skaner</span>
+                            <select id="posCategory" onchange="filterPosProducts()" class="w-32 sm:w-auto flex-shrink-0 px-2 sm:px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none bg-white text-sm"></select>
+                            <button onclick="openBarcodeScannerModal()" class="flex-shrink-0 w-10 sm:w-auto flex items-center justify-center sm:px-4 py-2.5 border border-cyan-300 text-cyan-700 rounded-xl hover:bg-cyan-50 text-sm font-medium" title="Shtrix-kod skaner (kamera)">
+                                <i class="fas fa-camera"></i><span class="hidden sm:inline ml-1">Skaner</span>
                             </button>
-                            <button onclick="openReturnModal()" class="flex-shrink-0 w-10 sm:w-auto flex items-center justify-center sm:px-4 py-2.5 border border-orange-300 text-orange-600 rounded-xl hover:bg-orange-50 text-sm font-medium" title="Mahsulot qaytarish (vozvrat)">
+                            <button onclick="openReturnModal()" class="flex-shrink-0 px-3 sm:px-4 py-2.5 border border-orange-300 text-orange-600 rounded-xl hover:bg-orange-50 text-sm font-medium whitespace-nowrap" title="Mahsulot qaytarish (vozvrat)">
                                 <i class="fas fa-rotate-left"></i><span class="hidden sm:inline ml-1">Qaytarish</span>
                             </button>
                         </div>
                         <div id="posResultCount" class="text-xs text-slate-400 mb-2 flex-shrink-0"></div>
-                        <div id="posProducts" class="grid gap-2.5 sm:gap-3 overflow-y-auto flex-1 min-h-0 content-start auto-rows-max pb-4" style="grid-template-columns: repeat(auto-fill, minmax(105px, 1fr));"></div>
+                        <div id="posProducts" class="grid gap-2.5 sm:gap-3 overflow-y-auto flex-1 min-h-0 content-start auto-rows-max pb-4" style="grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));"></div>
                     </div>
-                    <div class="w-full lg:w-[30rem] bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col min-h-0 basis-0 flex-[3] lg:flex-none lg:h-full">
+                    <div class="w-full lg:w-[25rem] xl:w-[28rem] bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col min-h-0 basis-0 flex-[3] lg:flex-none lg:h-full">
                         <div class="p-3 sm:p-4 border-b border-slate-100 flex justify-between items-center flex-shrink-0">
                             <h3 class="font-bold text-slate-800"><i class="fas fa-shopping-cart mr-2 text-cyan-600"></i>Savat <span id="cartCount" class="text-xs font-normal text-slate-400"></span></h3>
                             <button onclick="clearCart()" class="text-red-500 text-sm hover:text-red-700"><i class="fas fa-trash-alt"></i></button>
@@ -257,7 +275,7 @@
                         <div class="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 rounded-b-2xl flex-shrink-0 max-h-[60%] overflow-y-auto">
                             <div class="space-y-1.5 sm:space-y-2 mb-3 sm:mb-4 text-sm">
                                 <div class="flex justify-between"><span class="text-slate-500">Jami:</span><span class="font-bold" id="cartSubtotal">0 so'm</span></div>
-                                <div class="flex justify-between items-center"><span class="text-slate-500">Chegirma:</span><input type="number" id="cartDiscount" value="0" min="0" onchange="updateCartTotals()" class="w-24 text-right border rounded px-2 py-0.5 text-sm"></div>
+                                <div class="flex justify-between items-center"><span class="text-slate-500">Chegirma:</span><input type="number" id="cartDiscount" value="0" min="0" oninput="updateCartTotals()" onfocus="this.select()" class="w-24 text-right border rounded px-2 py-0.5 text-sm"></div>
                                 <div class="flex justify-between text-lg font-bold text-slate-800 border-t border-slate-200 pt-2"><span>Umumiy:</span><span id="cartTotal">0 so'm</span></div>
                             </div>
                             <div class="mb-2.5 sm:mb-3">
@@ -272,7 +290,7 @@
                             <div id="nasiyaPaidWrap" class="hidden mb-2.5 sm:mb-3 space-y-2">
                                 <div>
                                     <label class="text-xs text-slate-500 block mb-1">Hozir to'langan summa (0 bo'lishi ham mumkin)</label>
-                                    <input type="number" id="nasiyaPaid" value="0" min="0" class="w-full px-3 py-2 border border-orange-300 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 outline-none">
+                                    <input type="number" id="nasiyaPaid" value="0" min="0" onfocus="this.select()" class="w-full px-3 py-2 border border-orange-300 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 outline-none">
                                 </div>
                                 <div>
                                     <label class="text-xs text-slate-500 block mb-1">Qachon to'lab beradi? (ixtiyoriy)</label>
@@ -335,13 +353,13 @@
                     <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
                         <div class="relative flex-1">
                             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                            <input type="text" id="invSearch" oninput="onInventoryFilterChange()" placeholder="Qidirish..." class="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                            <input type="text" id="invSearch" oninput="renderInventory()" placeholder="Qidirish..." class="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
                         </div>
-                        <select id="invCategory" onchange="onInventoryFilterChange()" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none bg-white"><option value="">Barcha kategoriyalar</option></select>
-                        <div class="flex flex-wrap gap-2">
-                            <button onclick="exportInventoryCSV()" class="px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 text-sm whitespace-nowrap" title="Hozirgi ombordagi mahsulotlarni Excel qilib yuklab olish - shu faylni to'ldirib, qayta yuklashingiz mumkin"><i class="fas fa-download mr-1"></i> Excel'ga yuklab olish</button>
-                            <input type="file" id="invImportFile" accept=".xlsx,.xls,.csv" class="hidden" onchange="importInventoryFile(event)">
-                            <button onclick="document.getElementById('invImportFile').click()" class="admin-only px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 text-sm whitespace-nowrap" title="To'ldirilgan Excel (yoki CSV) faylni yuklash - minglab mahsulotni birdaniga qo'shish/yangilash mumkin"><i class="fas fa-upload mr-1"></i> Ommaviy yuklash</button>
+                        <select id="invCategory" onchange="renderInventory()" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none bg-white"><option value="">Barcha kategoriyalar</option></select>
+                        <div class="flex gap-2">
+                            <button onclick="exportInventoryCSV()" class="px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 text-sm whitespace-nowrap"><i class="fas fa-download mr-1"></i> Excel</button>
+                            <input type="file" id="invImportFile" accept=".xlsx,.csv" class="hidden" onchange="importInventoryCSV(event)">
+                            <button onclick="document.getElementById('invImportFile').click()" class="admin-only px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600 text-sm whitespace-nowrap" title="Excel (.xlsx) yoki CSV fayldan mahsulotlarni yuklash"><i class="fas fa-upload mr-1"></i> Exceldan yuklash</button>
                         </div>
                     </div>
                     <div class="overflow-x-auto">
@@ -352,7 +370,6 @@
                             <tbody id="inventoryTable" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
-                    <div id="invPagination" class="flex items-center justify-between px-4 py-3 border-t border-slate-100"></div>
                 </div>
             </div>
 
@@ -453,11 +470,12 @@
 
             <!-- REPORTS -->
             <div id="page-reports" class="page">
-                <h1 class="text-2xl font-bold text-slate-800 mb-6">Hisobotlar va tahlillar</h1>
+                <h1 class="text-2xl font-bold text-slate-800 mb-6 no-print">Hisobotlar va tahlillar</h1>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 mb-6 flex flex-col sm:flex-row flex-wrap gap-3 no-print">
                     <input type="date" id="repFrom" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
                     <input type="date" id="repTo" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
-                    <select id="repType" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none bg-white">
+                    <select id="repType" onchange="generateReport()" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none bg-white">
+                        <option value="kassa">Kassa (pul qancha tushdi)</option>
                         <option value="sales">Sotuvlar</option>
                         <option value="products">Mahsulotlar</option>
                         <option value="profit">Foyda</option>
@@ -466,15 +484,14 @@
                         <option value="audit">Audit jurnal</option>
                     </select>
                     <button onclick="generateReport()" class="bg-cyan-600 text-white px-6 py-2 rounded-lg hover:bg-cyan-700 transition"><i class="fas fa-filter mr-1"></i> Filtrlash</button>
-                    <button onclick="printReport()" class="px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fas fa-print mr-1"></i> Chop etish</button>
+                    <button onclick="printReport()" class="px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600"><i class="fas fa-print mr-1"></i> Chop etish / PDF</button>
                     <button onclick="exportReportExcel()" class="px-4 py-2 border border-green-200 rounded-lg hover:bg-green-50 text-green-700"><i class="fas fa-file-excel mr-1"></i> Excel</button>
-                    <button onclick="exportReportPDF()" class="px-4 py-2 border border-red-200 rounded-lg hover:bg-red-50 text-red-700"><i class="fas fa-file-pdf mr-1"></i> PDF</button>
                     <span class="flex-1"></span>
-                    <button onclick="exportBackup()" class="px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600" title="Barcha ma'lumotlarni JSON fayl sifatida yuklab olish"><i class="fas fa-cloud-download-alt mr-1"></i> Zaxira olish</button>
-                    <input type="file" id="restoreFile" accept="application/json" class="hidden" onchange="importBackup(event)">
-                    <button onclick="document.getElementById('restoreFile').click()" class="px-4 py-2 border border-slate-200 rounded-lg hover:bg-slate-50 text-slate-600" title="Zaxira fayldan ma'lumotlarni tiklash"><i class="fas fa-cloud-upload-alt mr-1"></i> Tiklash</button>
-                    <button onclick="resetDemoData()" class="px-4 py-2 border border-red-200 rounded-lg hover:bg-red-50 text-red-500" title="Barcha ma'lumotlarni demo holatga qaytarish (faqat sinov uchun)"><i class="fas fa-undo mr-1"></i> Demo holatga qaytarish</button>
+                    <button onclick="setRepDays(0)" class="px-3 py-2 text-cyan-700 text-sm">Bugun</button>
+                    <button onclick="setRepDays(6)" class="px-3 py-2 text-cyan-700 text-sm">7 kun</button>
+                    <button onclick="setRepDays('oy')" class="px-3 py-2 text-cyan-700 text-sm">Shu oy</button>
                 </div>
+                <div id="reportPrintHead" class="print-only"></div>
                 <div id="reportContent" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
                     <div class="text-center text-slate-400 py-12">Sanalarni tanlab, "Filtrlash" tugmasini bosing</div>
                 </div>
@@ -484,13 +501,15 @@
     </main>
 </div>
 
+<input type="file" id="restoreFile" accept=".json,application/json" class="hidden" onchange="importBackup(event)">
+
 <!-- MODAL -->
 <div id="modalOverlay" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center p-4 backdrop-blur-sm">
     <div id="modalContent" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto transform transition-all scale-95 opacity-0"></div>
 </div>
 
 <!-- TOAST -->
-<div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2"></div>
+<div id="toastContainer" class="no-print fixed top-4 left-1/2 -translate-x-1/2 z-50 space-y-2 pointer-events-none"></div>
 
 <!-- RECEIPT PRINT AREA (faqat chop etishda ko'rinadi) -->
 <div id="receiptPrintArea" class="hidden"></div>
@@ -503,8 +522,8 @@ const defaultData = {
         {id:1, name:'Sharavoy kran (latun)', category:'Kranlar', price:45000, cost:28000, stock:12, barcode:'10001', minStock:5},
         {id:2, name:'Smesitel (lux)', category:'Smesitellar', price:185000, cost:120000, stock:8, barcode:'10002', minStock:3},
         {id:3, name:'Sharavoy kran (kulrang)', category:'Kranlar', price:52000, cost:32000, stock:3, barcode:'10003', minStock:5},
-        {id:4, name:'Polipropilen truba 20mm', category:'Trubalar', price:8500, cost:5000, stock:150, barcode:'10004', minStock:20},
-        {id:5, name:'Polipropilen truba 25mm', category:'Trubalar', price:10500, cost:6200, stock:120, barcode:'10005', minStock:20},
+        {id:4, name:'Polipropilen truba 20mm', category:'Trubalar', price:8500, cost:5000, stock:150, unit:'metr', barcode:'10004', minStock:20},
+        {id:5, name:'Polipropilen truba 25mm', category:'Trubalar', price:10500, cost:6200, stock:120, unit:'metr', barcode:'10005', minStock:20},
         {id:6, name:'Akryl vanna 170x70', category:'Vanna', price:2450000, cost:1800000, stock:4, barcode:'10006', minStock:2},
         {id:7, name:'Unitaz (kompakt)', category:'Unitaz', price:890000, cost:600000, stock:6, barcode:'10007', minStock:3},
         {id:8, name:'Radiator bimetall 10 seksiya', category:'Radiatorlar', price:650000, cost:450000, stock:2, barcode:'10008', minStock:5},
@@ -538,35 +557,171 @@ const defaultData = {
     auditLog: []
 };
 
-function resetDemoData() {
-    if(!requireAdmin()) return;
-    if(!confirm('Diqqat! BARCHA xodimlar uchun umumiy bulut ma\'lumotlari (sotuvlar, mijozlar, mahsulotlar) o\'chib, demo ma\'lumotlar bilan almashtiriladi. Bu amalni orqaga qaytarib bo\'lmaydi. Davom etasizmi?')) return;
-    localStorage.setItem('santexDB', JSON.stringify(defaultData));
-    db = JSON.parse(JSON.stringify(defaultData));
-    saveDB();
-    showToast('Demo ma\'lumotlar tiklandi!', 'success');
-    refreshCurrentPage();
+// ==================== SERVER BILAN ISHLASH ====================
+// Faqat o'zgargan yozuvlar yuboriladi. Qoldiq va qarz "farq" ko'rinishida (+/-)
+// ketadi, shuning uchun ikki oynada bir vaqtda sotilsa ham hisob buzilmaydi.
+const COLLS = ['products','customers','orders','returns','debtPayments','stockIns','employees','campaigns','auditLog'];
+const INC_FIELDS = { products:['stock'], customers:['debt','totalPurchases'] };
+let db = emptyData();
+let base = null, serverVer = 0, epoch = '', syncing = false, pendingBatch = null, syncTimer = null, syncDirty = false;
+
+function emptyData() {
+    const d = { categories: [], settings: {} };
+    COLLS.forEach(c => d[c] = []);
+    return d;
 }
+async function api(path, body, raw) {
+    const opt = body === undefined ? {} : { method:'POST', headers:{'X-Santex':'1'}, body: raw ? body : JSON.stringify(body) };
+    let res;
+    try { res = await fetch('/api/' + path, opt); }
+    catch(e) { const x = new Error('Dastur serveri to\'xtagan. "Santex Express" belgisini qaytadan oching.'); x.offline = true; throw x; }
+    if(!res.ok) {
+        let msg = 'Xato (' + res.status + ')';
+        try { msg = (await res.json()).error || msg; } catch(e) {}
+        const x = new Error(msg); x.code = res.status; throw x;
+    }
+    return res;
+}
+const apiJson = async (path, body, raw) => (await api(path, body, raw)).json();
 
-// ==================== CLOUD SYNC (Supabase) ====================
-const SUPABASE_URL = 'https://bnjfhjxknjfwwkweqeui.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_teQ-8JVb2PcC2Q6cz8pF6Q_p8J-HNXs';
-const CLOUD_ROW_ID = 'santex-express';
-let sb = null;
-try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e) { console.warn('Supabase init failed', e); }
-
-function setSyncStatus(status) {
+function setSyncStatus(status, title) {
     const el = document.getElementById('syncStatus');
     if(!el) return;
-    const map = {
+    el.innerHTML = {
         syncing: '<i class="fas fa-circle-notch fa-spin text-amber-400"></i> Saqlanmoqda...',
-        synced: '<i class="fas fa-check-circle text-emerald-400"></i> Bulutga saqlandi',
-        offline: '<i class="fas fa-plug-circle-xmark text-slate-500"></i> Oflayn (lokal)',
-        error: '<i class="fas fa-triangle-exclamation text-red-400"></i> Sinxronlanmadi',
-        loading: '<i class="fas fa-circle-notch fa-spin text-cyan-400"></i> Yuklanmoqda...'
-    };
-    el.innerHTML = map[status] || '';
+        synced: '<i class="fas fa-check-circle text-emerald-400"></i> Kompyuterga saqlandi',
+        error: '<i class="fas fa-triangle-exclamation text-red-400"></i> SAQLANMADI, qayta urinilmoqda'
+    }[status] || '';
+    el.title = title || '';
 }
+
+function metaRecords() {
+    return [{ id:'categories', list: db.categories }, Object.assign({}, db.settings, { id:'settings' })];
+}
+function collRecords(c) { return c === 'meta' ? metaRecords() : db[c]; }
+function snapshot() {
+    const s = {};
+    [...COLLS, 'meta'].forEach(c => s[c] = new Map(collRecords(c).map(r => [String(r.id), JSON.stringify(r)])));
+    return s;
+}
+function diffRecord(coll, oldR, newR) {
+    const op = { set:{}, unset:[], inc:{} };
+    const incs = INC_FIELDS[coll] || [];
+    new Set([...Object.keys(oldR), ...Object.keys(newR)]).forEach(k => {
+        if(k === 'id' || JSON.stringify(oldR[k]) === JSON.stringify(newR[k])) return;
+        if(incs.includes(k)) op.inc[k] = roundQty((newR[k]||0) - (oldR[k]||0));
+        else if(newR[k] === undefined) op.unset.push(k);
+        else op.set[k] = newR[k];
+    });
+    return op;
+}
+function applyPatch(rec, op) {
+    const r = Object.assign({}, rec, op.set);
+    op.unset.forEach(k => delete r[k]);
+    Object.keys(op.inc).forEach(k => r[k] = roundQty((r[k]||0) + op.inc[k]));
+    return r;
+}
+function diffSnapshots(from, to) {
+    const ops = [];
+    [...COLLS, 'meta'].forEach(c => {
+        to[c].forEach((s, id) => {
+            const old = from[c].get(id);
+            if(old === undefined) ops.push({ t:'new', c, r: JSON.parse(s) });
+            else if(old !== s) ops.push(Object.assign({ t:'upd', c, id }, diffRecord(c, JSON.parse(old), JSON.parse(s))));
+        });
+        from[c].forEach((s, id) => { if(!to[c].has(id)) ops.push({ t:'del', c, id }); });
+    });
+    return ops;
+}
+
+// Serverdan kelgan yozuvlarni qo'yish. "sent" - serverga yuborilgan holat:
+// undan keyin shu oynada qilingan o'zgarishlar yo'qolmaydi.
+function applyChanges(changes, sent) {
+    let changed = false;
+    const touched = {};
+    changes.forEach(ch => (touched[ch.c] = touched[ch.c] || []).push(ch));
+    Object.keys(touched).forEach(c => {
+        const map = new Map(collRecords(c).map(r => [String(r.id), r]));
+        touched[c].forEach(ch => {
+            const cur = map.get(ch.id), sentStr = sent ? sent[c].get(ch.id) : undefined;
+            if(ch.del) { if(map.delete(ch.id)) changed = true; base[c].delete(ch.id); return; }
+            const s = JSON.stringify(ch.r);
+            base[c].set(ch.id, s);
+            if(!cur && sentStr !== undefined) return;         // javob kelguncha shu oynada o'chirilgan
+            let next = ch.r;
+            if(cur && sentStr !== undefined && JSON.stringify(cur) !== sentStr)
+                next = applyPatch(ch.r, diffRecord(c, JSON.parse(sentStr), cur));
+            if(!cur || JSON.stringify(cur) !== JSON.stringify(next)) { map.set(ch.id, next); changed = true; }
+        });
+        if(c === 'meta') {
+            db.categories = (map.get('categories') || {}).list || [];
+            db.settings = Object.assign({}, map.get('settings')); delete db.settings.id;
+        } else db[c] = [...map.values()];
+    });
+    return changed;
+}
+
+async function loadAll() {
+    const d = await apiJson('load');
+    db = emptyData();
+    base = {}; [...COLLS, 'meta'].forEach(c => base[c] = new Map());
+    applyChanges(d.changes, null);
+    normalizeDB(db);
+    // eski (bulutdagi) yozuvlarda yo'q maydonlar to'ldirilgan bo'lsa, u ham o'zgarish hisoblanmasin
+    base = snapshot();
+    serverVer = d.ver; epoch = d.epoch; pendingBatch = null; syncDirty = false;
+    applyShopName();
+}
+
+function saveDB() {
+    syncDirty = true;
+    setSyncStatus('syncing');
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(syncNow, 30);
+}
+async function syncNow() {
+    if(syncing || !currentUser || !base) return;
+    syncing = true;
+    clearTimeout(syncTimer);
+    let again = 0;
+    try {
+        if(!pendingBatch) {
+            const sent = snapshot();
+            pendingBatch = { sent, ops: diffSnapshots(base, sent), id: Date.now() + '-' + Math.random().toString(36).slice(2) };
+            syncDirty = false;
+        }
+        const p = pendingBatch;
+        const res = await apiJson('sync', { epoch, ver: serverVer, batch: p.id, ops: p.ops });
+        if(res.reload) { await loadAll(); refreshCurrentPage(); setSyncStatus('synced'); return; }
+        base = p.sent; pendingBatch = null; serverVer = res.ver;
+        const changed = applyChanges(res.changes, p.sent);
+        if(changed && document.getElementById('modalOverlay').classList.contains('hidden')) refreshCurrentPage(true);
+        if(syncDirty) again = 30; else setSyncStatus('synced');
+    } catch(e) {
+        if(e.code === 401) { alert('Qaytadan kiring.'); syncDirty = false; pendingBatch = null; location.reload(); return; }
+        if(e.code && e.code !== 500) {      // server rad etdi: noto'g'ri holatda qolib ketmaslik uchun qayta yuklaymiz
+            showToast(e.message, 'error');
+            try { await loadAll(); refreshCurrentPage(); setSyncStatus('synced'); } catch(x) { again = 3000; }
+            return;
+        }
+        if(pendingBatch && !pendingBatch.ops.length) { pendingBatch = null; }
+        setSyncStatus('error', e.message);
+        if(!syncNow.warned) { showToast(e.message, 'error'); syncNow.warned = true; }
+        again = 3000;
+    } finally {
+        if(!again) syncNow.warned = false;
+        syncing = false;
+        if(again) syncTimer = setTimeout(syncNow, again);
+    }
+}
+setInterval(() => { if(currentUser && !syncing) syncNow(); }, 10000);
+window.addEventListener('beforeunload', e => {
+    if(syncDirty || (pendingBatch && pendingBatch.ops.length)) { e.preventDefault(); e.returnValue = ''; }
+});
+
+let cart = [];
+let currentPayment = 'cash';
+let currentUser = null;
 
 function normalizeDB(loaded) {
     if (loaded.employees) {
@@ -578,6 +733,9 @@ function normalizeDB(loaded) {
             delete e.present;
         });
     }
+    ['categories','products','customers','orders','employees','campaigns'].forEach(k => { if(!Array.isArray(loaded[k])) loaded[k] = []; });
+    loaded.products.forEach(p => { if(p.barcode === undefined || p.barcode === null) p.barcode = ''; p.barcode = String(p.barcode); });
+    loaded.customers.forEach(c => { c.phone = c.phone || ''; c.address = c.address || ''; });
     if (loaded.debtPayments === undefined) loaded.debtPayments = [];
     if (loaded.returns === undefined) loaded.returns = [];
     if (loaded.stockIns === undefined) loaded.stockIns = [];
@@ -594,232 +752,8 @@ function normalizeDB(loaded) {
     return loaded;
 }
 
-function initDB() {
-    if (!localStorage.getItem('santexDB')) {
-        localStorage.setItem('santexDB', JSON.stringify(defaultData));
-    }
-    const loaded = JSON.parse(localStorage.getItem('santexDB'));
-    return normalizeDB(loaded);
-}
-
-// ---- Bir nechta qurilma bir vaqtda ishlaganda ma'lumot yo'qolmasligi uchun
-// "3 tomonlama birlashtirish" (3-way merge): baseline (oxirgi tasdiqlangan
-// umumiy holat), local (shu qurilmadagi joriy holat) va remote (bulutdagi
-// joriy holat) solishtiriladi. Har bir yozuv (sotuv, mahsulot, mijoz...)
-// o'z id'si bo'yicha alohida birlashtiriladi - shuning uchun bitta qurilma
-// yangi sotuv qilib, boshqasi shu payt narx o'zgartirsa, IKKALASI HAM saqlanib
-// qoladi (biri ikkinchisini "yeb qo'ymaydi").
-let dbBaseline = null;
-function snapshotBaseline() {
-    dbBaseline = JSON.parse(JSON.stringify(db));
-}
-
-const MERGE_ID_COLLECTIONS = ['products','customers','employees','campaigns','orders','returns','stockIns','debtPayments','auditLog'];
-
-function mergeCollection(baseArr, localArr, remoteArr) {
-    const baseMap = new Map((baseArr||[]).map(x=>[x.id, x]));
-    const localMap = new Map((localArr||[]).map(x=>[x.id, x]));
-    const remoteMap = new Map((remoteArr||[]).map(x=>[x.id, x]));
-    const allIds = new Set([...baseMap.keys(), ...localMap.keys(), ...remoteMap.keys()]);
-    const result = [];
-    allIds.forEach(id => {
-        const base = baseMap.get(id), local = localMap.get(id), remote = remoteMap.get(id);
-        const baseStr = base ? JSON.stringify(base) : null;
-        const localStr = local ? JSON.stringify(local) : null;
-        const remoteStr = remote ? JSON.stringify(remote) : null;
-
-        if (!local && !remote) return; // ikkala tomonda ham o'chirilgan
-        if (local && !remote) {
-            // Bulutda yo'q: yo yangi (baseline ham yo'q) - saqlaymiz,
-            // yo boshqa qurilma o'chirgan va biz o'zgartirmagan bo'lsak - o'chirilgan holda qoldiramiz
-            if (!base || localStr !== baseStr) result.push(local);
-            return;
-        }
-        if (!local && remote) {
-            // Bizda yo'q: yo yangi bulutdan kelgan, yo biz o'chirdik va ular o'zgartirmagan
-            if (!base || remoteStr !== baseStr) result.push(remote);
-            return;
-        }
-        // Ikkalasida ham bor
-        if (localStr === remoteStr) { result.push(local); return; }
-        if (localStr === baseStr) { result.push(remote); return; } // biz o'zgartirmadik - ularnikini olamiz
-        if (remoteStr === baseStr) { result.push(local); return; } // ular o'zgartirmadi - biznikini olamiz
-        result.push(local); // ikkalasi ham o'zgartirgan (kamdan-kam) - o'z tomonimizni ustun qo'yamiz
-    });
-    return result;
-}
-
-function mergeDb(baseline, local, remote) {
-    const merged = {};
-    MERGE_ID_COLLECTIONS.forEach(key => {
-        merged[key] = mergeCollection((baseline&&baseline[key])||[], (local&&local[key])||[], (remote&&remote[key])||[]);
-    });
-    merged.categories = Array.from(new Set([...(local.categories||[]), ...(remote.categories||[])]));
-    return normalizeDB(merged);
-}
-
-let cloudSyncTimer = null;
-function saveDB() {
-    localStorage.setItem('santexDB', JSON.stringify(db));
-    if(!sb) return;
-    setSyncStatus('syncing');
-    clearTimeout(cloudSyncTimer);
-    cloudSyncTimer = setTimeout(pushToCloud, 1200);
-}
-
-let syncInFlight = false;
-// Ikkita qurilma AYNI bir vaqtda saqlasa ("poyga sharoiti"), oddiy yozish
-// birining ma'lumotini yo'qotib qo'yishi mumkin edi. Shuning uchun yozishdan
-// oldin o'qigan updated_at hali ham amaldami (hech kim orada o'zgartirmaganmi)
-// tekshiriladi (optimistic concurrency). Agar boshqa qurilma bizdan oldin
-// ulgurib yozgan bo'lsa - qaytadan o'qib, qaytadan birlashtirib, qayta
-// urinamiz (bir necha marotaba), shunda hech narsa yo'qolmaydi.
-// Bulutdagi so'nggi bilgan updated_at - katta ma'lumotni har safar to'liq
-// yubormasdan, faqat haqiqatan biror narsa o'zgarganda sinxronlash uchun.
-let lastKnownUpdatedAt = null;
-
-async function pushToCloud() {
-    if(!sb || syncInFlight) return;
-    syncInFlight = true;
-    try {
-        for (let attempt = 0; attempt < 6; attempt++) {
-            const { data, error } = await sb.from('app_data').select('data, updated_at').eq('id', CLOUD_ROW_ID).maybeSingle();
-            if(error) throw error;
-            const remote = (data && data.data) ? normalizeDB(data.data) : null;
-
-            let toPush = db;
-            let changedFromLocal = false;
-            if(remote) {
-                const merged = mergeDb(dbBaseline || db, db, remote);
-                changedFromLocal = JSON.stringify(merged) !== JSON.stringify(db);
-                db = merged;
-                toPush = merged;
-            }
-
-            const newUpdatedAt = new Date().toISOString();
-            let writeOk = false;
-            if(!data) {
-                // Bulutda hali umuman qator yo'q - birinchi marta yaratamiz
-                const { error: insErr } = await sb.from('app_data').insert({ id: CLOUD_ROW_ID, data: toPush, updated_at: newUpdatedAt });
-                if(insErr && insErr.code !== '23505') throw insErr; // 23505 = boshqa qurilma bizdan oldin yaratdi, qayta urinamiz
-                writeOk = !insErr;
-            } else {
-                // Faqat hech kim orada o'zgartirmagan bo'lsa yozamiz (updated_at hali o'sha-o'sha bo'lsa)
-                const { data: updRows, error: updErr } = await sb.from('app_data')
-                    .update({ data: toPush, updated_at: newUpdatedAt })
-                    .eq('id', CLOUD_ROW_ID)
-                    .eq('updated_at', data.updated_at)
-                    .select('id');
-                if(updErr) throw updErr;
-                writeOk = !!(updRows && updRows.length > 0);
-            }
-
-            if(writeOk) {
-                if(changedFromLocal) {
-                    localStorage.setItem('santexDB', JSON.stringify(db));
-                    refreshCurrentPage();
-                }
-                lastKnownUpdatedAt = newUpdatedAt;
-                snapshotBaseline();
-                setSyncStatus('synced');
-                return;
-            }
-            // Boshqa qurilma bizdan bir zum oldin yozib ulgurdi - qaytadan o'qib, qaytadan urinamiz
-            await new Promise(r => setTimeout(r, 150 + Math.random()*250));
-        }
-        throw new Error('Bir nechta urinishdan keyin ham sinxronlab bo\'lmadi (band)');
-    } catch(e) {
-        console.error('Cloud sync error', e);
-        const msg = (e && (e.message || e.details || e.hint || JSON.stringify(e))) || 'Nomalum xato';
-        setSyncStatus('error');
-        const el = document.getElementById('syncStatus');
-        if(el) el.title = msg;
-        showToast('Bulutga saqlashda xato: ' + msg, 'error');
-    } finally {
-        syncInFlight = false;
-    }
-}
-
-async function pullFromCloud() {
-    if(!sb) { setSyncStatus('offline'); return false; }
-    setSyncStatus('loading');
-    try {
-        const { data, error } = await sb.from('app_data').select('data, updated_at').eq('id', CLOUD_ROW_ID).maybeSingle();
-        if(error) throw error;
-        if(data && data.data) {
-            db = normalizeDB(data.data);
-            localStorage.setItem('santexDB', JSON.stringify(db));
-            lastKnownUpdatedAt = data.updated_at;
-            snapshotBaseline();
-            setSyncStatus('synced');
-            return true;
-        } else {
-            // Bulutda hali ma'lumot yo'q - lokal ma'lumotni birinchi marta yuklaymiz
-            snapshotBaseline();
-            await pushToCloud();
-        }
-    } catch(e) {
-        console.error('Cloud pull error', e);
-        setSyncStatus('error');
-        const msg = (e && (e.message || e.details || e.hint || JSON.stringify(e))) || 'Nomalum xato';
-        showToast('Bulutdan yuklashda xato: ' + msg, 'error');
-    }
-    return false;
-}
-
-// Faqat updated_at'ni o'qiydi (juda kichik so'rov) - agar bulutda haqiqatan
-// biror narsa o'zgargan bo'lsa (boshqa qurilma tomonidan), o'shandagina
-// to'liq ma'lumotni olib, birlashtiradi. Mahsulotlar soni minglab bo'lsa
-// ham, hech narsa o'zgarmagan paytda katta ma'lumot behuda yuborilmaydi.
-async function lightSyncCheck() {
-    if(!sb || syncInFlight) return;
-    try {
-        const { data, error } = await sb.from('app_data').select('updated_at').eq('id', CLOUD_ROW_ID).maybeSingle();
-        if(error || !data) return;
-        if(data.updated_at !== lastKnownUpdatedAt) await pushToCloud();
-    } catch(e) { /* jim - keyingi safar qayta urinamiz */ }
-}
-
-// Boshqa qurilma saqlagan ZAHOTI shu ekranga ham darhol xabar berish uchun
-// Supabase Realtime orqali ulanish (websocket). Ishlashi uchun bulutda
-// bir marta: alter publication supabase_realtime add table app_data;
-// ishga tushirilishi kerak (supabase-security-setup.sql'ga qarang).
-let realtimeChannel = null;
-function startRealtimeSync() {
-    if(!sb) return;
-    stopRealtimeSync();
-    try {
-        realtimeChannel = sb
-            .channel('app_data_' + CLOUD_ROW_ID)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'app_data', filter: `id=eq.${CLOUD_ROW_ID}` },
-                () => lightSyncCheck())
-            .subscribe();
-    } catch(e) { console.warn('Realtime ulanmadi', e); }
-}
-function stopRealtimeSync() {
-    if(realtimeChannel && sb) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
-}
-
-// Realtime biror sababga ko'ra ishlamay qolsa ham (tarmoq, eskirgan sozlama)
-// tizim ishlashda davom etishi uchun fon rejimidagi zaxira sinxronlash.
-let periodicSyncTimer = null;
-function startPeriodicSync() {
-    stopPeriodicSync();
-    periodicSyncTimer = setInterval(() => lightSyncCheck(), 15000);
-}
-function stopPeriodicSync() {
-    if(periodicSyncTimer) { clearInterval(periodicSyncTimer); periodicSyncTimer = null; }
-}
-
-let db = initDB();
-let cart = [];
-let currentPayment = 'cash';
-let charts = {};
-let currentUser = null;
-
 // Faqat admin bajarishi kerak bo'lgan amallar uchun himoya.
-// Diqqat: bu faqat interfeysdagi (client) himoya - haqiqiy huquq nazorati
-// Supabase RLS orqali serverda ham o'rnatilishi kerak (supabase-security-setup.sql'ga qarang).
+// Bu interfeysdagi tekshiruv, server ham har bir o'zgarishni alohida tekshiradi.
 function requireAdmin() {
     if (!currentUser || currentUser.role !== 'admin') {
         showToast('Bu amal uchun administrator huquqi kerak', 'error');
@@ -833,14 +767,13 @@ function requireAdmin() {
 function logAudit(action, details) {
     db.auditLog = db.auditLog || [];
     db.auditLog.push({
-        id: Date.now() + Math.random(),
+        id: newId(),
         date: new Date().toISOString(),
         userName: currentUser ? currentUser.name : 'Noma\'lum',
         userRole: currentUser ? currentUser.role : '',
         action,
         details
     });
-    if(db.auditLog.length > 500) db.auditLog = db.auditLog.slice(-500);
 }
 
 // Rolga qarab interfeys elementlarini ko'rsatish/yashirish
@@ -852,20 +785,46 @@ function applyRoleUI() {
 }
 
 // ==================== UTILS ====================
+const OYLAR = ['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'];
+const KUNLAR = ['yakshanba','dushanba','seshanba','chorshanba','payshanba','juma','shanba'];
+const two = n => String(n).padStart(2, '0');
+// Sana va vaqt doim shu kompyuterning mahalliy vaqti bilan olinadi
+function dayKey(d) { d = new Date(d); return d.getFullYear() + '-' + two(d.getMonth()+1) + '-' + two(d.getDate()); }
+function hm(d) { d = new Date(d); return two(d.getHours()) + ':' + two(d.getMinutes()); }
+function shortDate(d) { return d.getDate() + '-' + OYLAR[d.getMonth()].slice(0,3); }
+function longDate(d) { return d.getDate() + '-' + OYLAR[d.getMonth()] + ' ' + d.getFullYear() + ', ' + KUNLAR[d.getDay()]; }
+let lastId = 0;
+// vaqt + tasodifiy son: ikki oynada bir lahzada sotilsa ham raqam takrorlanmaydi
+function newId() { return lastId = Math.max(Date.now() * 1000 + Math.floor(Math.random() * 1000), lastId + 1); }
+function roundQty(n) { return Math.round(n * 1000) / 1000; }
+// "12 500", "2,5" kabi yozuvlarni ham tushunadi
+function parseNum(v) { const n = parseFloat(String(v).replace(/[\s\u00a0]/g,'').replace(',','.')); return isFinite(n) ? roundQty(n) : 0; }
+const UNITS = ['dona','metr','kg','komplekt','pachka','rulon','qop','litr'];
+function unitOf(p) { return (p && p.unit) || 'dona'; }
+function nextBarcode() {
+    let n = 10000;
+    db.products.forEach(p => { if(/^\d{5}$/.test(p.barcode)) n = Math.max(n, +p.barcode); });
+    return String(n + 1);
+}
 function formatMoney(n) {
-    return new Intl.NumberFormat('uz-UZ').format(Math.round(n)) + ' so\'m';
+    return Math.round(n||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' so\'m';
 }
 const PAYMENT_LABELS = {cash:'Naqd', card:'Karta', transfer:"O'tkazma", nasiya:'Nasiya'};
 
 // Sotuvning qaytarilgan qismlarini hisobga olib, sof (net) summasini qaytaradi.
 // Hisobot va statistikalarda har doim shu funksiya orqali hisoblanadi -
 // qaytarilgan mahsulot puli "sotilgan" deb hisoblanmasligi uchun.
+// Chegirma bilan sotilgan bo'lsa, qaytariladigan pul ham shu chegirma bilan hisoblanadi.
+function orderRatio(o) {
+    const full = (o.items||[]).reduce((s,i)=>s+i.qty*i.price,0);
+    return full > 0 ? Math.min(1, o.total / full) : 1;
+}
 function orderNetTotal(o) {
     const returnedAmount = (o.items||[]).reduce((s,i)=>s+((i.returnedQty||0)*i.price),0);
-    return Math.max(0, o.total - returnedAmount);
+    return Math.max(0, Math.round(o.total - returnedAmount * orderRatio(o)));
 }
 function orderItemNetQty(i) {
-    return Math.max(0, i.qty - (i.returnedQty||0));
+    return Math.max(0, roundQty(i.qty - (i.returnedQty||0)));
 }
 function escapeHtml(str) {
     if (str === null || str === undefined) return '';
@@ -881,8 +840,10 @@ function showToast(msg, type='success') {
     const duration = type==='error' ? 8000 : 3000;
     setTimeout(() => { el.classList.add('translate-y-10','opacity-0'); setTimeout(()=>el.remove(),300); }, duration);
 }
+let modalTimer = null;
 function openModal(html) {
     stopBarcodeScanner(); // boshqa modal ochilsa, kamera (agar yonib turgan bo'lsa) o'chiriladi
+    clearTimeout(modalTimer);
     const overlay = document.getElementById('modalOverlay');
     const content = document.getElementById('modalContent');
     content.innerHTML = html;
@@ -895,117 +856,193 @@ function closeModal() {
     const content = document.getElementById('modalContent');
     content.classList.remove('scale-100','opacity-100');
     content.classList.add('scale-95','opacity-0');
-    setTimeout(() => overlay.classList.add('hidden'), 200);
+    modalTimer = setTimeout(() => overlay.classList.add('hidden'), 200);
 }
 document.getElementById('modalOverlay').addEventListener('click', (e) => { if(e.target.id==='modalOverlay') closeModal(); });
 
-// ==================== TEZKOR TUGMALAR (F2/F9/Esc) ====================
-// F2 - Sotish sahifasiga o'tish va qidiruvga fokus; F9 - sotish; Esc - oynani yopish.
-// Hech qaysi katak tanlanmagan holda ham, agar Sotish sahifasida biror narsa
-// yozila boshlasa (masalan, fokus boshqa joyda bo'lsa-da USB skaner kod yuborsa),
-// bu avtomatik qidiruv katagiga tushadi.
-document.addEventListener('keydown', e => {
-    if(!currentUser) return;
-    const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
-    if(e.key === 'Escape' && modalOpen) { closeModal(); return; }
-    if(e.key === 'F2') { e.preventDefault(); if(modalOpen) closeModal(); navTo('pos'); document.getElementById('posSearch').focus(); return; }
-    if(!document.getElementById('page-pos').classList.contains('active')) return;
-    if(e.key === 'F9') { e.preventDefault(); if(!modalOpen && !e.repeat) checkout(); return; }
-    if(e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey && !modalOpen
-        && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
-        document.getElementById('posSearch').focus();
-    }
-});
-
-// ==================== BACKUP / RESTORE ====================
-function exportBackup() {
-    if(!requireAdmin()) return;
-    const blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'santex-zaxira-' + new Date().toISOString().split('T')[0] + '.json';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Zaxira nusxa yuklab olindi!');
-}
-function importBackup(event) {
-    if(!requireAdmin()) { event.target.value=''; return; }
-    const file = event.target.files[0];
-    if(!file) return;
-    if(!confirm('Joriy ma\'lumotlar zaxiradagi ma\'lumotlar bilan to\'liq almashtiriladi. Davom etasizmi?')) { event.target.value=''; return; }
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        try {
-            const imported = JSON.parse(e.target.result);
-            if(!imported.products || !imported.customers) { showToast('Fayl noto\'g\'ri formatda!', 'error'); return; }
-            db = imported;
-            saveDB();
-            showToast('Ma\'lumotlar zaxiradan tiklandi!');
-            renderDashboard();
-            generateReport();
-        } catch(err) {
-            showToast('Faylni o\'qib bo\'lmadi!', 'error');
-        }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-}
-
-// ==================== AUTH (Supabase Auth) ====================
+// ==================== KIRISH ====================
 async function doLogin() {
-    if(!sb) { showToast('Bulut ulanmagan, tizimga kirib bo\'lmaydi!', 'error'); return; }
-    const email = document.getElementById('loginEmail').value.trim();
-    const pass = document.getElementById('loginPass').value;
-    if(!email || !pass) { showToast('Email va parolni kiriting!', 'error'); return; }
+    const login = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPass').value;
+    if(!login || !password) { showToast('Login va parolni kiriting!', 'error'); return; }
     const btn = document.getElementById('loginBtn');
-    const originalBtnHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>Tekshirilmoqda...';
     try {
-        const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-        if (error) throw error;
-        await enterApp(data.user);
-    } catch(e) {
-        console.error('Login error', e);
-        const msg = (e && e.message) || 'Nomalum xato';
-        showToast('Kirishda xato: ' + msg, 'error');
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalBtnHtml;
-    }
+        const { user } = await apiJson('login', { login, password });
+        await enterApp(user);
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { btn.disabled = false; }
 }
 
-// Muvaffaqiyatli autentifikatsiyadan keyin (yangi login yoki saqlangan sessiya orqali) ilovaga kirish
-async function enterApp(user) {
-    const { data: profile, error } = await sb.from('profiles').select('name, role').eq('id', user.id).maybeSingle();
-    if (error || !profile) {
-        console.error('Profil topilmadi', error);
-        showToast('Profilingiz topilmadi. Administratorga murojaat qiling.', 'error');
-        await sb.auth.signOut();
-        return;
-    }
-    currentUser = { id: user.id, email: user.email, name: profile.name || user.email, role: profile.role };
+async function doSetup() {
+    const v = id => document.getElementById(id).value.trim();
+    if(v('setPass') !== v('setPass2')) { showToast('Parollar bir xil emas!', 'error'); return; }
+    if(!v('setName') || !v('setLogin') || !v('setPass')) { showToast('Barcha maydonlarni to\'ldiring!', 'error'); return; }
+    const demo = document.getElementById('setDemo').checked;
+    const data = demo ? JSON.parse(JSON.stringify(defaultData)) : { categories: defaultData.categories };
+    data.settings = { shopName: v('setShop') || 'Santex Express' };
+    const btn = document.getElementById('setupBtn');
+    btn.disabled = true;
+    try {
+        await apiJson('setup', { name: v('setName'), login: v('setLogin'), password: v('setPass'), data });
+        const st = await apiJson('state');
+        await enterApp(st.user);
+    } catch(e) { showToast(e.message, 'error'); }
+    finally { btn.disabled = false; }
+}
 
+async function enterApp(user) {
+    await loadAll();
+    currentUser = user;
+    document.getElementById('setupPage').classList.add('hidden');
     document.getElementById('loginPage').classList.add('hidden');
     document.getElementById('app').classList.remove('hidden');
-    document.getElementById('app').classList.add('flex');
-    document.getElementById('todayDate').textContent = new Date().toLocaleDateString('uz-UZ', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
-    document.getElementById('sidebarUserName').textContent = currentUser.name;
-    document.getElementById('sidebarUserAvatar').textContent = (currentUser.name||'?').trim().charAt(0).toUpperCase();
-    document.getElementById('sidebarUserRole').textContent = currentUser.role === 'admin' ? 'Administrator' : 'Kassir';
+    document.getElementById('todayDate').textContent = longDate(new Date());
+    document.getElementById('sidebarUserName').textContent = user.name;
+    document.getElementById('sidebarUserAvatar').textContent = (user.name||'?').trim().charAt(0).toUpperCase();
+    document.getElementById('sidebarUserRole').textContent = user.role === 'admin' ? 'Administrator' : 'Kassir';
     applyRoleUI();
-
-    await pullFromCloud();
-    initApp();
-    startRealtimeSync();
-    startPeriodicSync();
-    showToast('Xush kelibsiz, ' + currentUser.name + '!');
+    setSyncStatus('synced');
+    navTo(user.role === 'admin' ? 'dashboard' : 'pos');
+    showToast('Xush kelibsiz, ' + user.name + '!');
 }
 
-function logout() {
-    if(sb) sb.auth.signOut().finally(() => location.reload());
-    else location.reload();
+async function logout() {
+    if(cart.length && !confirm('Savatda sotilmagan mahsulot bor. Baribir chiqasizmi?')) return;
+    if(syncDirty) await syncNow();
+    try { await apiJson('logout', {}); } catch(e) {}
+    location.reload();
+}
+
+// ==================== SOZLAMALAR ====================
+function shop() { return Object.assign({ shopName:'Santex Express', shopSub:'Santexnika mollari do\'koni', shopPhone:'', shopAddress:'', receiptNote:'Xaridingiz uchun rahmat!' }, db.settings); }
+function applyShopName() {
+    const n = shop().shopName || 'Santex Express';
+    document.querySelectorAll('.shop-name').forEach(e => e.textContent = n);
+    document.title = n + ' - ERP Tizimi';
+}
+let backupFolder = '';
+async function openSettingsModal() {
+    if(!requireAdmin()) return;
+    const s = shop(), inp = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-cyan-500 outline-none';
+    let users = [];
+    try { const r = await apiJson('users'); users = r.users; backupFolder = r.backup; } catch(e) { showToast(e.message, 'error'); return; }
+    openModal(`
+        <div class="p-6 space-y-5">
+            <h3 class="text-xl font-bold text-slate-800"><i class="fas fa-gear mr-2 text-cyan-600"></i>Sozlamalar</h3>
+            <div class="space-y-2">
+                <h4 class="font-bold text-sm text-slate-700">Do'kon va chek</h4>
+                <input id="sShop" class="${inp}" placeholder="Do'kon nomi" value="${escapeHtml(s.shopName)}">
+                <input id="sSub" class="${inp}" placeholder="Nom ostidagi yozuv" value="${escapeHtml(s.shopSub)}">
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="sPhone" class="${inp}" placeholder="Telefon" value="${escapeHtml(s.shopPhone)}">
+                    <input id="sAddr" class="${inp}" placeholder="Manzil" value="${escapeHtml(s.shopAddress)}">
+                </div>
+                <input id="sNote" class="${inp}" placeholder="Chek ostidagi yozuv" value="${escapeHtml(s.receiptNote)}">
+                <button onclick="saveSettings()" class="w-full bg-cyan-600 text-white py-2 rounded-lg text-sm hover:bg-cyan-700">Saqlash</button>
+            </div>
+            <div class="space-y-2 border-t border-slate-100 pt-4">
+                <h4 class="font-bold text-sm text-slate-700">Kim kira oladi</h4>
+                ${users.map(u => `
+                <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-lg gap-2 text-sm">
+                    <div class="min-w-0"><b>${escapeHtml(u.name)}</b> <span class="text-slate-400">login: ${escapeHtml(u.login)} · ${u.role==='admin'?'administrator':'kassir'}</span></div>
+                    <div class="whitespace-nowrap">
+                        <button onclick='openUserModal(${escapeHtml(JSON.stringify(u))})' class="text-cyan-600 px-1.5" title="O'zgartirish"><i class="fas fa-edit"></i></button>
+                        ${u.id === currentUser.id ? '' : `<button onclick='deleteUser(${escapeHtml(JSON.stringify(u))})' class="text-red-500 px-1.5" title="O'chirish"><i class="fas fa-trash"></i></button>`}
+                    </div>
+                </div>`).join('')}
+                <button onclick="openUserModal()" class="w-full border border-dashed border-cyan-300 text-cyan-600 py-2 rounded-lg text-sm hover:bg-cyan-50"><i class="fas fa-plus mr-1"></i> Kassir qo'shish</button>
+            </div>
+            <div class="space-y-2 border-t border-slate-100 pt-4">
+                <h4 class="font-bold text-sm text-slate-700">Zaxira</h4>
+                <p class="text-xs text-slate-500">Ma'lumot Supabase'da saqlanadi. Bepul tarifda avtomatik zaxira yo'q: haftada bir marta "Zaxira olish"ni bosing.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="exportBackup()" class="border border-slate-200 py-2 rounded-lg text-sm hover:bg-slate-50"><i class="fas fa-download mr-1"></i> Zaxira olish</button>
+                    <button onclick="document.getElementById('restoreFile').click()" class="border border-slate-200 py-2 rounded-lg text-sm hover:bg-slate-50"><i class="fas fa-upload mr-1"></i> Zaxiradan tiklash</button>
+                </div>
+                <button onclick="wipeData()" class="w-full border border-red-200 text-red-500 py-2 rounded-lg text-sm hover:bg-red-50"><i class="fas fa-trash mr-1"></i> Sinov ma'lumotlarini tozalash</button>
+            </div>
+            <button onclick="closeModal()" class="w-full border border-slate-200 py-2 rounded-lg hover:bg-slate-50">Yopish</button>
+        </div>`);
+}
+function saveSettings() {
+    const v = id => document.getElementById(id).value.trim();
+    db.settings = Object.assign({}, db.settings, { shopName: v('sShop') || 'Santex Express', shopSub: v('sSub'), shopPhone: v('sPhone'), shopAddress: v('sAddr'), receiptNote: v('sNote') });
+    saveDB(); applyShopName(); closeModal(); showToast('Saqlandi!');
+}
+function openUserModal(u) {
+    const inp = 'w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none';
+    openModal(`
+        <div class="p-6 space-y-3">
+            <h3 class="text-xl font-bold text-slate-800">${u?'Hisobni o\'zgartirish':'Yangi kassir'}</h3>
+            <input id="uName" class="${inp}" placeholder="Ismi" value="${u?escapeHtml(u.name):''}">
+            <input id="uLogin" class="${inp}" placeholder="Login (masalan: ali)" autocomplete="off" value="${u?escapeHtml(u.login):''}">
+            <input id="uPass" class="${inp}" type="password" autocomplete="new-password" placeholder="${u?'Yangi parol (bo\'sh = o\'zgarmaydi)':'Parol (kamida 6 ta belgi)'}">
+            <select id="uRole" class="${inp} bg-white">
+                <option value="kassir" ${u&&u.role==='admin'?'':'selected'}>Kassir: sotadi, tannarx va foydani ko'rmaydi</option>
+                <option value="admin" ${u&&u.role==='admin'?'selected':''}>Administrator: hammasi</option>
+            </select>
+            <div class="flex gap-3">
+                <button onclick="saveUser(${u?u.id:0})" class="flex-1 bg-cyan-600 text-white py-2 rounded-lg hover:bg-cyan-700">Saqlash</button>
+                <button onclick="openSettingsModal()" class="flex-1 border border-slate-200 py-2 rounded-lg hover:bg-slate-50">Orqaga</button>
+            </div>
+        </div>`);
+}
+async function saveUser(id) {
+    const v = x => document.getElementById(x).value;
+    try {
+        await apiJson('users', { id, name: v('uName'), login: v('uLogin'), password: v('uPass'), role: v('uRole') });
+        showToast('Saqlandi!');
+        if(id === currentUser.id) { await syncNow(); location.reload(); return; }
+        openSettingsModal();
+    } catch(e) { showToast(e.message, 'error'); }
+}
+async function deleteUser(u) {
+    if(!confirm(u.name + ' endi dasturga kira olmaydi. O\'chirilsinmi?')) return;
+    try { await apiJson('users', { id: u.id, delete: 1 }); openSettingsModal(); } catch(e) { showToast(e.message, 'error'); }
+}
+
+// ==================== ZAXIRA ====================
+function downloadBlob(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function exportBackup() {
+    if(!requireAdmin()) return;
+    downloadBlob(new Blob([JSON.stringify(db)], {type:'application/json'}), 'santex-zaxira-' + dayKey(new Date()) + '.json');
+    showToast('Zaxira yuklab olindi. Uni fleshkaga ham ko\'chirib qo\'ying!');
+}
+async function replaceData(data, tag, msg) {
+    try {
+        if(syncDirty) await syncNow();
+        await apiJson('replace', { data, tag });
+        await loadAll();
+        cart = []; renderCart(); closeModal(); refreshCurrentPage();
+        showToast(msg);
+    } catch(e) { showToast(e.message, 'error'); }
+}
+async function importBackup(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if(!file || !requireAdmin()) return;
+    let data;
+    try { data = JSON.parse(await file.text()); } catch(e) { showToast('Bu Santex zaxira fayli emas!', 'error'); return; }
+    if(!data || !Array.isArray(data.products) || !Array.isArray(data.customers)) { showToast('Bu Santex zaxira fayli emas!', 'error'); return; }
+    if(!confirm(`Zaxirada: ${data.products.length} ta mahsulot, ${(data.orders||[]).length} ta sotuv, ${data.customers.length} ta mijoz.\n\nHozirgi ma'lumotlar shu zaxira bilan almashtiriladi (hozirgisi ham avval zaxiraga olinadi). Davom etasizmi?`)) return;
+    data = normalizeDB(data);
+    if(!data.settings || !data.settings.shopName) data.settings = db.settings;
+    await replaceData(data, 'tiklashdan_oldin', 'Zaxiradan tiklandi!');
+}
+async function wipeData() {
+    if(!requireAdmin()) return;
+    const keep = confirm('Mahsulotlar va narxlar QOLSINMI?\n\nOK = mahsulotlar qoladi, faqat sotuv, qaytarish, kirim, mijoz va jurnal o\'chadi.\nCancel = mahsulotlar ham o\'chadi.');
+    const word = prompt((keep ? 'Sotuv, qaytarish, kirim, mijoz va jurnal o\'chadi. Mahsulot va xodimlar qoladi.' : 'MAHSULOTLAR HAM, hamma narsa o\'chadi. Faqat kategoriya va kirish hisoblari qoladi.') + '\nAvval zaxira olinadi.\n\nDavom etish uchun TOZALASH deb yozing:');
+    if(word !== 'TOZALASH') { showToast('Tozalanmadi.', 'info'); return; }
+    const d = emptyData();
+    d.categories = db.categories; d.settings = db.settings;
+    if(keep) { d.products = db.products; d.employees = db.employees; }
+    await replaceData(d, 'tozalashdan_oldin', 'Tozalandi. Eski holat yuklab olingan faylda.');
 }
 
 // ==================== NAVIGATION ====================
@@ -1017,6 +1054,7 @@ function navTo(page) {
     }
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.getElementById('page-'+page).classList.add('active');
+    if(page==='pos' && window.innerWidth >= 1024) setTimeout(() => document.getElementById('posSearch').focus(), 50);
     document.querySelectorAll('.nav-btn').forEach(b => {
         if(b.dataset.page===page) { b.classList.add('bg-slate-800','text-white'); b.classList.remove('text-slate-300'); }
         else { b.classList.remove('bg-slate-800','text-white'); b.classList.add('text-slate-300'); }
@@ -1043,18 +1081,10 @@ function toggleSidebar() {
     }
 }
 
-function initApp() {
-    if (currentUser && currentUser.role !== 'admin') {
-        navTo('pos');
-    } else {
-        renderDashboard();
-    }
-}
-
 // ==================== DASHBOARD ====================
 function renderDashboard() {
-    const today = new Date().toISOString().split('T')[0];
-    const todayOrders = db.orders.filter(o => o.date.startsWith(today));
+    const today = dayKey(new Date());
+    const todayOrders = db.orders.filter(o => dayKey(o.date) === today);
     const todaySales = todayOrders.reduce((s,o)=>s+orderNetTotal(o),0);
     const lowStock = db.products.filter(p => p.stock <= p.minStock);
     const debtCustomers = db.customers.filter(c => c.debt > 0);
@@ -1074,74 +1104,78 @@ function renderDashboard() {
     document.getElementById('lowStockList').innerHTML = lowStock.slice(0,5).map(p=>`
         <div class="flex justify-between items-center p-3 bg-red-50 rounded-xl low-stock">
             <div><p class="font-medium text-slate-800 text-sm">${escapeHtml(p.name)}</p><p class="text-xs text-slate-500">${escapeHtml(p.category)}</p></div>
-            <span class="text-red-600 font-bold text-sm">${p.stock} dona</span>
+            <span class="text-red-600 font-bold text-sm">${p.stock} ${escapeHtml(unitOf(p))}</span>
         </div>
     `).join('') || '<p class="text-slate-400 text-sm">Barcha mahsulotlar yetarli</p>';
 
     const recent = [...db.orders].sort((a,b)=>b.id-a.id).slice(0,5);
     document.getElementById('recentOrdersTable').innerHTML = recent.map(o=>{
         const c = db.customers.find(x=>x.id==o.customerId);
-        return `<tr class="border-b border-slate-50"><td class="py-2">#${o.id.toString().slice(-4)}</td><td class="py-2">${c?escapeHtml(c.name):'Noma\'lum'}</td><td class="py-2 font-medium">${formatMoney(o.total)}</td><td class="py-2 text-slate-400 text-xs">${o.date.slice(11,16)}</td><td class="py-2 text-center"><button onclick="showReceipt(db.orders.find(x=>x.id===${o.id}))" class="text-cyan-600 hover:text-cyan-800 mr-2" title="Chek"><i class="fas fa-receipt"></i></button><button onclick="openReturnModal(${o.id})" class="text-orange-500 hover:text-orange-700" title="Qaytarish"><i class="fas fa-rotate-left"></i></button></td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="py-4 text-center text-slate-400">Hali sotuv yo\'q</td></tr>';
+        return `<tr class="border-b border-slate-50"><td class="py-2">#${o.id.toString().slice(-4)}</td><td class="py-2">${c?escapeHtml(c.name):'Oddiy mijoz'}</td><td class="py-2 font-medium">${formatMoney(orderNetTotal(o))}</td><td class="py-2 text-slate-400 text-xs whitespace-nowrap">${hm(o.date)}</td><td class="py-2 text-center"><button onclick="showReceipt(db.orders.find(x=>x.id===${o.id}))" class="text-cyan-600 hover:text-cyan-800 mr-2" title="Chek"><i class="fas fa-receipt"></i></button><button onclick="openReturnModal(${o.id})" class="text-orange-500 hover:text-orange-700" title="Qaytarish"><i class="fas fa-rotate-left"></i></button></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="py-4 text-center text-slate-400">Hali sotuv yo\'q</td></tr>';
 
     renderCharts();
 }
 
+function shortMoney(n) {
+    if(n >= 1e6) return (n/1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0','').replace('.',',') + ' mln';
+    if(n >= 1e3) return Math.round(n/1e3) + ' ming';
+    return String(Math.round(n));
+}
 function renderCharts() {
-    const ctx1 = document.getElementById('salesChart');
-    const ctx2 = document.getElementById('categoryChart');
-    if(!ctx1 || !ctx2) return;
-    if(charts.sales) charts.sales.destroy();
-    if(charts.cat) charts.cat.destroy();
-
-    const days = []; const sales = [];
-    for(let i=6; i>=0; i--) {
-        const d = new Date(); d.setDate(d.getDate()-i);
-        const ds = d.toISOString().split('T')[0];
-        days.push(d.toLocaleDateString('uz-UZ',{day:'numeric', month:'short'}));
-        sales.push(db.orders.filter(o=>o.date.startsWith(ds)).reduce((s,o)=>s+orderNetTotal(o),0));
-    }
-    charts.sales = new Chart(ctx1, {
-        type: 'line',
-        data: { labels: days, datasets: [{ label:'Sotuv', data:sales, borderColor:'#0891b2', backgroundColor:'rgba(8,145,178,0.1)', fill:true, tension:0.4, pointRadius:4 }] },
-        options: { responsive:true, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, grid:{color:'#f1f5f9'}}, x:{grid:{display:false}}} }
+    const byDay = {}, catData = {}, cats = new Map(db.products.map(p => [String(p.id), p.category]));
+    db.orders.forEach(o => {
+        const k = dayKey(o.date); byDay[k] = (byDay[k]||0) + orderNetTotal(o);
+        o.items.forEach(i => {
+            const c = cats.get(String(i.productId)) || 'Boshqa';
+            catData[c] = (catData[c]||0) + i.price * orderItemNetQty(i) * orderRatio(o);
+        });
     });
-
-    const catData = {};
-    db.orders.forEach(o => o.items.forEach(i => {
-        const p = db.products.find(x=>x.id==i.productId);
-        if(p) catData[p.category] = (catData[p.category]||0) + (i.price*orderItemNetQty(i));
-    }));
-    charts.cat = new Chart(ctx2, {
-        type: 'doughnut',
-        data: { labels: Object.keys(catData), datasets: [{ data: Object.values(catData), backgroundColor:['#0891b2','#3b82f6','#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#64748b'] }] },
-        options: { responsive:true, plugins:{legend:{position:'bottom', labels:{boxWidth:12, font:{size:11}}}}, cutout:'70%' }
-    });
+    const days = [];
+    for(let i=6; i>=0; i--) { const d = new Date(); d.setDate(d.getDate()-i); days.push([shortDate(d), byDay[dayKey(d)]||0]); }
+    const max = Math.max(...days.map(d=>d[1]), 1);
+    document.getElementById('salesChart').innerHTML = `<div class="flex items-end gap-3" style="height:210px">${days.map(d=>`
+        <div class="flex-1 h-full flex flex-col justify-end items-center text-xs" title="${d[0]}: ${formatMoney(d[1])}">
+            <span class="text-slate-600 font-medium mb-1 whitespace-nowrap">${d[1]?shortMoney(d[1]):''}</span>
+            <div class="w-full bg-cyan-600 rounded-t-md" style="max-width:56px;height:${d[1]?Math.max(2, d[1]/max*150):1}px"></div>
+            <span class="text-slate-400 mt-2 whitespace-nowrap">${d[0]}</span>
+        </div>`).join('')}</div>`;
+    let list = Object.entries(catData).filter(c=>c[1]>0).sort((a,b)=>b[1]-a[1]);
+    if(list.length > 6) list = [...list.slice(0,5), ['Qolganlari', list.slice(5).reduce((s,c)=>s+c[1],0)]];
+    const top = list.length ? Math.max(...list.map(c=>c[1])) : 1;
+    document.getElementById('categoryChart').innerHTML = list.map(c=>`
+        <div class="mb-3 text-sm" title="${formatMoney(c[1])}">
+            <div class="flex justify-between gap-2"><span class="text-slate-600 truncate">${escapeHtml(c[0])}</span><span class="font-medium text-slate-800 whitespace-nowrap">${shortMoney(c[1])}</span></div>
+            <div class="h-2 bg-cyan-600 rounded-full mt-1" style="width:${Math.max(2, c[1]/top*100)}%"></div>
+        </div>`).join('') || '<p class="text-slate-400 text-sm">Hali sotuv yo\'q</p>';
 }
 
 // ==================== POS ====================
 function initPOS() {
     const catSelect = document.getElementById('posCategory');
+    const chosenCat = catSelect.value;
     catSelect.innerHTML = '<option value="">Barcha kategoriyalar</option>' + db.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    if(db.categories.includes(chosenCat)) catSelect.value = chosenCat;
     const custSelect = document.getElementById('cartCustomer');
+    const chosen = custSelect.value;
     custSelect.innerHTML = '<option value="">Oddiy mijoz</option>' + db.customers.map(c=>`<option value="${c.id}">${escapeHtml(c.name)} (${escapeHtml(c.phone)})</option>`).join('');
+    custSelect.value = chosen;
+    if(custSelect.selectedIndex < 0) custSelect.value = '';
     filterPosProducts();
 }
 
-// Katalog minglab mahsulotdan iborat bo'lsa ham POS tez ishlashi uchun,
-// bir vaqtda faqat shuncha karta chiziladi - qidiruv orqali toraytirish talab qilinadi.
-const POS_MAX_CARDS = 120;
-
 function filterPosProducts() {
-    const search = document.getElementById('posSearch').value.toLowerCase();
+    const search = document.getElementById('posSearch').value.trim().toLowerCase();
+    const words = search.split(/\s+/);
     const cat = document.getElementById('posCategory').value;
     const filtered = db.products.filter(p => {
-        const matchSearch = p.name.toLowerCase().includes(search) || p.barcode.includes(search);
+        const name = p.name.toLowerCase();
+        const matchSearch = words.every(w => name.includes(w)) || p.barcode.toLowerCase().includes(search);
         const matchCat = !cat || p.category === cat;
         return matchSearch && matchCat;
     });
     const countEl = document.getElementById('posResultCount');
-    if(countEl) countEl.textContent = filtered.length ? `${filtered.length} ta mahsulot` : '';
+    if(countEl) countEl.textContent = filtered.length > 120 ? `${filtered.length} ta mahsulot, birinchi 120 tasi ko'rsatildi. Qidiruvdan foydalaning.` : (filtered.length ? `${filtered.length} ta mahsulot` : '');
     if(filtered.length === 0) {
         document.getElementById('posProducts').innerHTML = `
             <div class="col-span-full flex flex-col items-center justify-center text-center text-slate-400 py-16">
@@ -1150,11 +1184,7 @@ function filterPosProducts() {
             </div>`;
         return;
     }
-    const shown = filtered.slice(0, POS_MAX_CARDS);
-    const extraNote = filtered.length > POS_MAX_CARDS
-        ? `<div class="col-span-full text-center text-xs text-slate-400 py-2">... yana ${filtered.length - POS_MAX_CARDS} ta bor. Aniqrog'ini ko'rish uchun qidiruvni davom ettiring</div>`
-        : '';
-    document.getElementById('posProducts').innerHTML = shown.map(p => {
+    document.getElementById('posProducts').innerHTML = filtered.slice(0,120).map(p => {
         const low = p.stock <= p.minStock;
         return `
         <div onclick="addToCart(${p.id})" class="product-card bg-white rounded-2xl shadow-sm border ${low?'border-red-200':'border-slate-100'} overflow-hidden flex flex-col select-none h-[168px]">
@@ -1166,15 +1196,28 @@ function filterPosProducts() {
                 <p class="text-[11px] text-slate-400 truncate">${escapeHtml(p.category)}</p>
                 <div>
                     <div class="font-bold text-cyan-700 text-[15px] leading-tight whitespace-nowrap">${formatMoney(p.price)}</div>
-                    <div class="text-[11px] mt-0.5 whitespace-nowrap ${low?'text-red-500 font-semibold':'text-slate-400'}">${p.stock} dona</div>
+                    <div class="text-[11px] mt-0.5 whitespace-nowrap ${low?'text-red-500 font-semibold':'text-slate-400'}">${p.stock} ${escapeHtml(unitOf(p))}</div>
                 </div>
             </div>
         </div>`;
-    }).join('') + extraNote;
+    }).join('');
 }
 
-// Qidiruv katagida Enter bosilganda (yoki USB shtrix-kod skaner "Enter" yuborganda):
-// aniq shtrix-kod mos kelsa - to'g'ridan-to'g'ri savatga tushadi.
+function addToCart(pid) {
+    const p = db.products.find(x=>x.id===pid);
+    if(!p || p.stock <= 0) { showToast('Mahsulot qolmagan!', 'error'); return; }
+    const existing = cart.find(c=>c.productId===pid);
+    if(existing) {
+        if(existing.qty >= p.stock) { showToast('Omborda yetarli mahsulot yo\'q!', 'error'); return; }
+        existing.qty = Math.min(p.stock, roundQty(existing.qty + 1));
+    } else {
+        cart.push({productId:pid, name:p.name, price:p.price, qty:Math.min(1, p.stock), stock:p.stock, unit:unitOf(p)});
+    }
+    renderCart();
+}
+
+// ==================== SHTRIX-KOD SKANER VA TEZKOR TUGMALAR ====================
+// USB skaner kodni klaviatura kabi yozib, oxirida Enter bosadi.
 function posSearchKey(e) {
     if(e.key !== 'Enter') return;
     const el = e.target, code = el.value.trim();
@@ -1187,20 +1230,23 @@ function posSearchKey(e) {
     el.value = '';
     filterPosProducts();
 }
-function addToCart(pid) {
-    const p = db.products.find(x=>x.id===pid);
-    if(!p || p.stock < 1) { showToast('Mahsulot qolmagan!', 'error'); return; }
-    const existing = cart.find(c=>c.productId===pid);
-    if(existing) {
-        if(existing.qty >= p.stock) { showToast('Omborda yetarli mahsulot yo\'q!', 'error'); return; }
-        existing.qty++;
-    } else {
-        cart.push({productId:pid, name:p.name, price:p.price, qty:1, stock:p.stock});
+document.addEventListener('keydown', e => {
+    if(!currentUser) return;
+    const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
+    if(e.key === 'Escape' && modalOpen) { closeModal(); return; }
+    if(e.key === 'F2') { e.preventDefault(); if(modalOpen) closeModal(); navTo('pos'); return; }
+    if(!document.getElementById('page-pos').classList.contains('active')) return;
+    if(e.key === 'F9') { e.preventDefault(); if(!modalOpen && !e.repeat) checkout(); return; }
+    // Hech qaysi katak tanlanmagan bo'lsa ham skanerlangan kod qidiruvga tushadi
+    const receiptOpen = modalOpen && document.getElementById('receiptModal');
+    if(e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey && (!modalOpen || receiptOpen)
+        && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+        if(receiptOpen) closeModal();
+        document.getElementById('posSearch').focus();
     }
-    renderCart();
-}
+});
 
-// ==================== SHTRIX-KOD SKANER ====================
+// ---- Kamera orqali shtrix-kod skanerlash (telefon/planshet uchun, USB skaner yo'q bo'lsa) ----
 let activeHtml5QrScanner = null;
 
 function stopBarcodeScanner() {
@@ -1318,11 +1364,11 @@ function renderCart() {
         <div class="cart-item flex justify-between items-center p-3 bg-slate-50 rounded-xl gap-2">
             <div class="flex-1 min-w-0">
                 <p class="font-medium text-slate-800 text-sm truncate">${escapeHtml(c.name)}</p>
-                <p class="text-xs text-slate-500 mt-0.5">${formatMoney(c.price)} x ${c.qty}</p>
+                <p class="text-xs text-slate-500 mt-0.5">${formatMoney(c.price)} x ${c.qty} ${escapeHtml(c.unit)} = <b>${formatMoney(c.price*c.qty)}</b></p>
             </div>
             <div class="flex items-center gap-1.5 flex-shrink-0">
                 <button onclick="changeQty(${i},-1)" class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center hover:bg-slate-100 active:bg-slate-200 text-slate-600 text-base"><i class="fas fa-minus text-xs"></i></button>
-                <span class="w-7 text-center font-bold text-base">${c.qty}</span>
+                <input type="number" min="0" step="any" value="${c.qty}" onfocus="this.select()" onchange="setQty(${i}, this.value)" class="w-16 h-9 text-center font-bold text-base border border-slate-200 rounded-lg bg-white" title="Miqdorni yozish mumkin">
                 <button onclick="changeQty(${i},1)" class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center hover:bg-slate-100 active:bg-slate-200 text-slate-600 text-base"><i class="fas fa-plus text-xs"></i></button>
                 <button onclick="removeFromCart(${i})" class="w-9 h-9 rounded-lg bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 active:bg-red-200 ml-1"><i class="fas fa-times text-sm"></i></button>
             </div>
@@ -1331,19 +1377,21 @@ function renderCart() {
     updateCartTotals();
 }
 
+function setQty(i, v) { changeQty(i, parseNum(v) - cart[i].qty); }
 function changeQty(i, delta) {
-    cart[i].qty += delta;
+    cart[i].qty = roundQty(cart[i].qty + delta);
     if(cart[i].qty <= 0) cart.splice(i,1);
     else if(cart[i].qty > cart[i].stock) { cart[i].qty = cart[i].stock; showToast('Omborda buncha yo\'q!', 'error'); }
     renderCart();
 }
 function removeFromCart(i) { cart.splice(i,1); renderCart(); }
-function clearCart() { cart = []; renderCart(); }
+function clearCart() { if(cart.length > 1 && !confirm('Savat tozalansinmi?')) return; cart = []; renderCart(); }
 
 function updateCartTotals() {
-    const subtotal = cart.reduce((s,c)=>s+(c.price*c.qty),0);
+    const subtotal = Math.round(cart.reduce((s,c)=>s+(c.price*c.qty),0));
     let discount = parseInt(document.getElementById('cartDiscount').value)||0;
     if(discount < 0) { discount = 0; document.getElementById('cartDiscount').value = 0; }
+    if(discount > subtotal) discount = subtotal;
     const total = Math.max(0, subtotal - discount);
     document.getElementById('cartSubtotal').textContent = formatMoney(subtotal);
     document.getElementById('cartTotal').textContent = formatMoney(total);
@@ -1376,9 +1424,10 @@ function checkout() {
         return;
     }
 
+    const subtotal = Math.round(cart.reduce((s,c)=>s+(c.price*c.qty),0));
     let discount = parseInt(document.getElementById('cartDiscount').value)||0;
     if(discount < 0) discount = 0;
-    const subtotal = cart.reduce((s,c)=>s+(c.price*c.qty),0);
+    if(discount > subtotal) discount = subtotal;
     const total = Math.max(0, subtotal - discount);
 
     let paidNow = total;
@@ -1392,7 +1441,7 @@ function checkout() {
 
     for(let c of cart) {
         const p = db.products.find(x=>x.id===c.productId);
-        if(p) p.stock -= c.qty;
+        if(p) p.stock = roundQty(p.stock - c.qty);
     }
 
     if(customerId) {
@@ -1408,9 +1457,9 @@ function checkout() {
     }
 
     const order = {
-        id: Date.now(),
-        customerId: customerId||null,
-        items: cart.map(c=>({productId:c.productId, name:c.name, price:c.price, qty:c.qty, returnedQty:0})),
+        id: newId(),
+        customerId: customerId ? +customerId : null,
+        items: cart.map(c=>({productId:c.productId, name:c.name, price:c.price, qty:c.qty, unit:c.unit, returnedQty:0})),
         subtotal: total+discount,
         discount: discount,
         total: total,
@@ -1427,6 +1476,9 @@ function checkout() {
     document.getElementById('cartDiscount').value = 0;
     document.getElementById('nasiyaPaid').value = 0;
     document.getElementById('nasiyaDueDate').value = '';
+    document.getElementById('cartCustomer').value = '';
+    document.getElementById('posSearch').value = '';
+    document.activeElement.blur();
     setPayment('cash');
     renderCart();
     filterPosProducts();
@@ -1439,19 +1491,20 @@ function buildReceiptHTML(order) {
     const d = new Date(order.date);
     return `
         <div style="text-align:center; margin-bottom:8px;">
-            <div style="font-weight:bold; font-size:16px;">SANTEX EXPRESS</div>
-            <div style="font-size:11px; color:#666;">Santexnika mollari do'koni</div>
+            <div style="font-weight:bold; font-size:16px;">${escapeHtml(shop().shopName.toUpperCase())}</div>
+            <div style="font-size:11px; color:#666;">${[shop().shopSub, shop().shopAddress, shop().shopPhone].filter(Boolean).map(escapeHtml).join('<br>')}</div>
         </div>
         <div style="border-top:1px dashed #999; margin:6px 0;"></div>
         <div style="font-size:11px;">Chek: #${order.id.toString().slice(-6)}</div>
-        <div style="font-size:11px;">Sana: ${d.toLocaleDateString('uz-UZ')} ${d.toLocaleTimeString('uz-UZ',{hour:'2-digit',minute:'2-digit'})}</div>
+        <div style="font-size:11px;">Sana: ${dayKey(d)} ${hm(d)}</div>
+        ${order.userName ? `<div style="font-size:11px;">Sotuvchi: ${escapeHtml(order.userName)}</div>` : ''}
         ${cust ? `<div style="font-size:11px;">Mijoz: ${escapeHtml(cust.name)}</div>` : ''}
         <div style="border-top:1px dashed #999; margin:6px 0;"></div>
         <table style="width:100%; font-size:11px; border-collapse:collapse;">
             ${order.items.map(i=>`
                 <tr><td colspan="2" style="padding-top:4px;">${escapeHtml(i.name)}</td></tr>
                 <tr>
-                    <td>${i.qty} x ${formatMoney(i.price)}</td>
+                    <td>${i.qty} ${escapeHtml(i.unit||'dona')} x ${formatMoney(i.price)}</td>
                     <td style="text-align:right; font-weight:bold;">${formatMoney(i.qty*i.price)}</td>
                 </tr>
             `).join('')}
@@ -1466,14 +1519,14 @@ function buildReceiptHTML(order) {
         <div style="display:flex; justify-content:space-between; font-size:11px; color:#dc2626; font-weight:bold;"><span>Qarzga yozildi:</span><span>${formatMoney(order.debtAdded||0)}</span></div>
         ` : ''}
         <div style="border-top:1px dashed #999; margin:6px 0;"></div>
-        <div style="text-align:center; font-size:11px; margin-top:8px;">Xaridingiz uchun rahmat!</div>
+        <div style="text-align:center; font-size:11px; margin-top:8px;">${escapeHtml(shop().receiptNote)}</div>
     `;
 }
 
 function showReceipt(order) {
     if(!order) { showToast('Chek topilmadi!', 'error'); return; }
     openModal(`
-        <div class="p-6">
+        <div class="p-6" id="receiptModal">
             <h3 class="text-xl font-bold text-slate-800 mb-4 text-center">Chek</h3>
             <div style="background:#fafafa; border:1px solid #e2e8f0; border-radius:12px; padding:16px;">${buildReceiptHTML(order)}</div>
             <div class="flex gap-3 mt-5">
@@ -1536,7 +1589,7 @@ function renderReturnSearchResults() {
         <div ${hasReturnable ? `onclick="renderReturnOrderDetail(${o.id})"` : ''} class="flex justify-between items-center p-3 rounded-xl border ${hasReturnable ? 'border-slate-200 hover:border-orange-300 hover:bg-orange-50 cursor-pointer' : 'border-slate-100 opacity-50'}">
             <div>
                 <p class="font-medium text-sm text-slate-800">#${o.id.toString().slice(-6)} — ${c?escapeHtml(c.name):"Oddiy mijoz"}</p>
-                <p class="text-xs text-slate-400">${o.date.slice(0,10)} ${o.date.slice(11,16)} • ${formatMoney(o.total)}</p>
+                <p class="text-xs text-slate-400">${dayKey(o.date)} ${hm(o.date)} • ${formatMoney(o.total)}</p>
             </div>
             ${hasReturnable ? '<i class="fas fa-chevron-right text-slate-300"></i>' : '<span class="text-xs text-slate-400">To\'liq qaytarilgan</span>'}
         </div>`;
@@ -1551,7 +1604,7 @@ function renderReturnOrderDetail(orderId) {
     const c = order.customerId ? db.customers.find(x=>x.id==order.customerId) : null;
     const canUseDebt = !!c;
     const rows = order.items.map((i, idx) => {
-        const remaining = i.qty - (i.returnedQty||0);
+        const remaining = roundQty(i.qty - (i.returnedQty||0));
         if(remaining <= 0) return '';
         return `
         <div class="flex justify-between items-center p-2.5 bg-slate-50 rounded-lg gap-2">
@@ -1559,20 +1612,21 @@ function renderReturnOrderDetail(orderId) {
                 <p class="text-sm font-medium text-slate-800 truncate">${escapeHtml(i.name)}</p>
                 <p class="text-xs text-slate-400">${formatMoney(i.price)} x sotilgan ${i.qty}${i.returnedQty?` (${i.returnedQty} qaytarilgan)`:''}</p>
             </div>
-            <input type="number" id="returnQty_${idx}" min="0" max="${remaining}" value="0" class="w-16 text-center border border-slate-200 rounded-lg px-2 py-1.5 text-sm">
+            <input type="number" id="returnQty_${idx}" min="0" step="any" max="${remaining}" value="0" onfocus="this.select()" class="w-16 text-center border border-slate-200 rounded-lg px-2 py-1.5 text-sm">
         </div>`;
     }).join('');
     body.innerHTML = `
         <button onclick="renderReturnSearchStep()" class="text-cyan-600 text-sm mb-3"><i class="fas fa-arrow-left mr-1"></i>Orqaga</button>
-        <p class="text-sm text-slate-500 mb-3">Chek #${order.id.toString().slice(-6)} — ${c?escapeHtml(c.name):"Oddiy mijoz"} — ${order.date.slice(0,10)}</p>
+        <p class="text-sm text-slate-500 mb-3">Chek #${order.id.toString().slice(-6)} — ${c?escapeHtml(c.name):"Oddiy mijoz"} — ${dayKey(order.date)}</p>
         <div class="space-y-2 mb-4 max-h-64 overflow-y-auto">${rows || '<p class="text-slate-400 text-sm text-center py-4">Qaytariladigan mahsulot qolmagan</p>'}</div>
+        ${order.discount>0?`<p class="text-xs text-orange-600 mb-3">Bu sotuvda chegirma bo'lgan: qaytariladigan pul ham chegirma bilan hisoblanadi.</p>`:''}
         <textarea id="returnReason" placeholder="Sababi (ixtiyoriy)" rows="2" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm mb-3 resize-none"></textarea>
         ${canUseDebt ? `
         <div class="mb-3">
             <label class="text-xs text-slate-500 block mb-1">Pul qanday qaytariladi?</label>
             <select id="returnMethod" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
                 <option value="cash">Naqd/karta orqali qaytarib berildi</option>
-                <option value="debt">Mijoz qarzidan ayiriladi</option>
+                <option value="debt" ${c.debt>0?'selected':'disabled'}>Mijoz qarzidan ayiriladi (qarzi: ${formatMoney(c.debt)})</option>
             </select>
         </div>` : `<input type="hidden" id="returnMethod" value="cash">`}
         <div class="flex gap-3">
@@ -1586,39 +1640,41 @@ function processReturn(orderId) {
     const order = db.orders.find(o=>o.id===orderId);
     if(!order) return;
     const returnedItems = [];
-    let total = 0;
+    const netBefore = orderNetTotal(order);
     order.items.forEach((i, idx) => {
         const input = document.getElementById('returnQty_'+idx);
         if(!input) return;
-        let qty = parseInt(input.value) || 0;
-        const remaining = i.qty - (i.returnedQty||0);
+        let qty = parseNum(input.value);
+        const remaining = roundQty(i.qty - (i.returnedQty||0));
         if(qty > remaining) qty = remaining;
         if(qty <= 0) return;
-        i.returnedQty = (i.returnedQty||0) + qty;
-        total += qty * i.price;
+        i.returnedQty = roundQty((i.returnedQty||0) + qty);
         returnedItems.push({productId:i.productId, name:i.name, price:i.price, qty});
         const p = db.products.find(x=>x.id===i.productId);
-        if(p) p.stock += qty;
+        if(p) p.stock = roundQty(p.stock + qty);
     });
     if(returnedItems.length === 0) { showToast('Qaytariladigan mahsulot tanlanmadi!', 'error'); return; }
 
+    const total = netBefore - orderNetTotal(order);
     const methodEl = document.getElementById('returnMethod');
     const method = methodEl ? methodEl.value : 'cash';
     const reasonEl = document.getElementById('returnReason');
     const reason = reasonEl ? reasonEl.value.trim() : '';
     const c = order.customerId ? db.customers.find(x=>x.id==order.customerId) : null;
+    let fromDebt = 0;
     if(c) {
         c.totalPurchases = Math.max(0, c.totalPurchases - total);
-        if(method === 'debt') c.debt = Math.max(0, c.debt - total);
+        if(method === 'debt') { fromDebt = Math.min(c.debt, total); c.debt -= fromDebt; if(c.debt <= 0) c.debtDueDate = null; }
     }
 
     db.returns = db.returns || [];
     db.returns.push({
-        id: Date.now(),
+        id: newId(),
         orderId: order.id,
         customerId: order.customerId || null,
         items: returnedItems,
         total,
+        fromDebt,
         method,
         reason,
         processedBy: currentUser ? currentUser.name : '',
@@ -1627,26 +1683,11 @@ function processReturn(orderId) {
 
     saveDB();
     closeModal();
-    showToast(`${formatMoney(total)} qaytarildi!`);
+    showToast(fromDebt > 0 ? `${formatMoney(fromDebt)} qarzdan ayirildi.` + (total > fromDebt ? ` Mijozga ${formatMoney(total - fromDebt)} naqd qaytaring!` : '') : `Mijozga ${formatMoney(total)} qaytaring.`);
     refreshCurrentPage();
 }
 
 // ==================== INVENTORY ====================
-// Minglab mahsulot bo'lsa ham sahifa sekinlashib qolmasligi uchun,
-// jadval bir vaqtda faqat INV_PAGE_SIZE tasini chizadi (sahifalash).
-const INV_PAGE_SIZE = 50;
-let invCurrentPage = 1;
-
-function onInventoryFilterChange() {
-    invCurrentPage = 1;
-    renderInventory();
-}
-
-function changeInvPage(delta) {
-    invCurrentPage += delta;
-    renderInventory();
-}
-
 function renderInventory() {
     const search = document.getElementById('invSearch').value.toLowerCase();
     const cat = document.getElementById('invCategory').value;
@@ -1654,13 +1695,13 @@ function renderInventory() {
     if(cat) document.getElementById('invCategory').value = cat;
 
     const filtered = db.products.filter(p => {
-        return p.name.toLowerCase().includes(search) && (!cat || p.category===cat);
+        return (p.name.toLowerCase().includes(search) || p.barcode.toLowerCase().includes(search)) && (!cat || p.category===cat);
     });
 
     // Umumiy statistika (butun ombor bo'yicha, filtrsiz)
     const saleValue = db.products.reduce((s,p)=>s+(p.price*p.stock),0);
     const costValue = db.products.reduce((s,p)=>s+(p.cost*p.stock),0);
-    const totalUnits = db.products.reduce((s,p)=>s+p.stock,0);
+    const totalUnits = Math.round(db.products.reduce((s,p)=>s+p.stock,0));
     const lowCount = db.products.filter(p=>p.stock<=p.minStock).length;
     const statSale = document.getElementById('invStatSaleValue');
     const statCost = document.getElementById('invStatCostValue');
@@ -1670,22 +1711,16 @@ function renderInventory() {
     if(statCost) statCost.textContent = formatMoney(costValue);
     if(statCount) statCount.textContent = `${db.products.length} / ${totalUnits}`;
     if(statLow) statLow.textContent = lowCount;
-
-    const totalPages = Math.max(1, Math.ceil(filtered.length / INV_PAGE_SIZE));
-    if(invCurrentPage > totalPages) invCurrentPage = totalPages;
-    if(invCurrentPage < 1) invCurrentPage = 1;
-    const startIdx = (invCurrentPage-1) * INV_PAGE_SIZE;
-    const pageItems = filtered.slice(startIdx, startIdx + INV_PAGE_SIZE);
-
-    document.getElementById('inventoryTable').innerHTML = pageItems.map((p,i)=>`
+    
+    document.getElementById('inventoryTable').innerHTML = filtered.map((p,i)=>`
         <tr class="${p.stock<=p.minStock?'bg-red-50':''}">
-            <td class="py-3 px-4">${startIdx+i+1}</td>
+            <td class="py-3 px-4">${i+1}</td>
             <td class="py-3 px-4 font-medium">${escapeHtml(p.name)}</td>
             <td class="py-3 px-4"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-lg">${escapeHtml(p.category)}</span></td>
             <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(p.barcode)}</td>
             <td class="py-3 px-4 text-right font-medium">${formatMoney(p.price)}</td>
             <td class="py-3 px-4 text-right text-slate-500">${formatMoney(p.cost)}</td>
-            <td class="py-3 px-4 text-right ${p.stock<=p.minStock?'text-red-600 font-bold':'text-slate-600'}">${p.stock}</td>
+            <td class="py-3 px-4 text-right ${p.stock<=p.minStock?'text-red-600 font-bold':'text-slate-600'} whitespace-nowrap">${p.stock} ${escapeHtml(unitOf(p))}</td>
             <td class="py-3 px-4 text-center">
                 ${currentUser && currentUser.role==='admin' ? `
                 <button onclick="openProductModal(${p.id})" class="text-cyan-600 hover:text-cyan-800 mr-2"><i class="fas fa-edit"></i></button>
@@ -1694,18 +1729,6 @@ function renderInventory() {
             </td>
         </tr>
     `).join('');
-
-    const paginationEl = document.getElementById('invPagination');
-    if(paginationEl) {
-        paginationEl.innerHTML = filtered.length > INV_PAGE_SIZE ? `
-            <span class="text-xs text-slate-400">${filtered.length} tadan ${startIdx+1}-${Math.min(startIdx+INV_PAGE_SIZE, filtered.length)}</span>
-            <div class="flex items-center gap-2">
-                <button onclick="changeInvPage(-1)" ${invCurrentPage<=1?'disabled':''} class="px-3 py-1.5 border border-slate-200 rounded-lg text-sm ${invCurrentPage<=1?'text-slate-300':'hover:bg-slate-50 text-slate-600'}"><i class="fas fa-chevron-left"></i></button>
-                <span class="text-sm text-slate-500">${invCurrentPage} / ${totalPages}</span>
-                <button onclick="changeInvPage(1)" ${invCurrentPage>=totalPages?'disabled':''} class="px-3 py-1.5 border border-slate-200 rounded-lg text-sm ${invCurrentPage>=totalPages?'text-slate-300':'hover:bg-slate-50 text-slate-600'}"><i class="fas fa-chevron-right"></i></button>
-            </div>
-        ` : '';
-    }
 
     renderInventoryVelocity();
 }
@@ -1748,7 +1771,7 @@ function renderInventoryVelocity() {
     fastEl.innerHTML = fast.map(x => `
         <div class="flex justify-between items-center text-sm">
             <span class="text-slate-700 truncate mr-2">${escapeHtml(x.p.name)}</span>
-            <span class="text-orange-600 font-bold whitespace-nowrap">${x.qty} dona</span>
+            <span class="text-orange-600 font-bold whitespace-nowrap">${roundQty(x.qty)} ${escapeHtml(unitOf(x.p))}</span>
         </div>
     `).join('') || '<p class="text-slate-400 text-xs">Oxirgi 30 kunda sotuv yo\'q</p>';
 
@@ -1897,7 +1920,7 @@ function openKirimModal() {
             <div class="grid grid-cols-2 gap-3 mb-3">
                 <div>
                     <label class="text-xs text-slate-500 block mb-1">Sana</label>
-                    <input type="date" id="kirimDate" value="${new Date().toISOString().split('T')[0]}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+                    <input type="date" id="kirimDate" value="${dayKey(new Date())}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
                 </div>
                 <div>
                     <label class="text-xs text-slate-500 block mb-1">Yetkazib beruvchi (ixtiyoriy)</label>
@@ -1921,14 +1944,14 @@ function renderKirimRows() {
     const el = document.getElementById('kirimRowsContainer');
     if(!el) return;
     el.innerHTML = kirimRows.map((row, idx) => `
-        <div class="border border-slate-200 rounded-xl p-3 space-y-2 relative">
+        <div class="kirim-row border border-slate-200 rounded-xl p-3 space-y-2 relative">
             ${kirimRows.length > 1 ? `<button onclick="removeKirimRow(${idx})" class="absolute top-2 right-2 text-red-400 hover:text-red-600"><i class="fas fa-times"></i></button>` : ''}
-            <input type="text" list="existingProductNames" placeholder="Mahsulot nomi" value="${escapeHtml(row.name)}" onchange="updateKirimRow(${idx},'name',this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm pr-8">
+            <input type="text" list="existingProductNames" placeholder="Mahsulot nomi" value="${escapeHtml(row.name)}" onchange="kirimName(${idx}, this)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm pr-8">
             <div class="grid grid-cols-2 gap-2">
                 <select onchange="updateKirimRow(${idx},'category',this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
                     ${db.categories.map(c=>`<option value="${escapeHtml(c)}" ${row.category===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}
                 </select>
-                <input type="number" min="1" placeholder="Miqdor" value="${row.qty}" onchange="updateKirimRow(${idx},'qty',this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
+                <input type="number" min="0" step="any" placeholder="Miqdor" value="${row.qty}" onchange="updateKirimRow(${idx},'qty',this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
             </div>
             <div class="grid grid-cols-2 gap-2">
                 <input type="number" min="0" placeholder="Sotish narxi (bo'sh=o'zgarmaydi)" value="${row.price}" onchange="updateKirimRow(${idx},'price',this.value)" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm">
@@ -1936,6 +1959,18 @@ function renderKirimRows() {
             </div>
         </div>
     `).join('');
+}
+
+// Shtrix-kod skanerlansa nomi o'zi topiladi; eski narxlar ko'rsatib turiladi
+function kirimName(idx, el) {
+    const v = el.value.trim();
+    const p = db.products.find(x => x.barcode && x.barcode === v) || db.products.find(x => x.name.toLowerCase() === v.toLowerCase());
+    if(p) { el.value = p.name; kirimRows[idx].category = p.category; }
+    kirimRows[idx].name = el.value;
+    const box = el.closest('.kirim-row'), nums = box.querySelectorAll('input[type=number]');
+    if(p) box.querySelector('select').value = p.category;
+    nums[1].placeholder = p ? 'Sotish: ' + formatMoney(p.price) : 'Sotish narxi';
+    nums[2].placeholder = p ? 'Tannarx: ' + formatMoney(p.cost) : 'Tannarx';
 }
 
 function updateKirimRow(idx, field, value) {
@@ -1954,7 +1989,7 @@ function removeKirimRow(idx) {
 }
 
 function processKirim() {
-    const date = document.getElementById('kirimDate').value || new Date().toISOString().split('T')[0];
+    const date = document.getElementById('kirimDate').value || dayKey(new Date());
     const supplier = document.getElementById('kirimSupplier').value.trim();
 
     const items = [];
@@ -1962,32 +1997,34 @@ function processKirim() {
 
     for(const row of kirimRows) {
         const name = (row.name||'').trim();
-        const qty = parseInt(row.qty)||0;
+        const qty = parseNum(row.qty);
         if(!name || qty <= 0) continue;
 
         let product = db.products.find(p=>p.name.toLowerCase()===name.toLowerCase());
         if(product) {
-            product.stock += qty;
+            product.stock = roundQty(product.stock + qty);
             if(row.price !== '' && row.price !== undefined) product.price = parseInt(row.price)||product.price;
             if(row.cost !== '' && row.cost !== undefined) product.cost = parseInt(row.cost)||product.cost;
             updatedCount++;
             items.push({productId: product.id, name: product.name, qty, cost: product.cost, isNew:false});
         } else {
-            const newId = Math.max(...db.products.map(x=>x.id),0)+1;
+            const pid = newId();
             const category = row.category || db.categories[0] || 'Boshqa';
             const price = parseInt(row.price)||0;
             const cost = parseInt(row.cost)||0;
-            product = {id:newId, name, category, price, cost, stock: qty, barcode: 'KIR'+newId, minStock: 5};
+            product = {id:pid, name, category, price, cost, stock: qty, unit:'dona', barcode: nextBarcode(), minStock: 5};
+            if(!db.categories.includes(category)) db.categories.push(category);
             db.products.push(product);
             newCount++;
-            items.push({productId: newId, name, qty, cost, isNew:true});
+            items.push({productId: pid, name, qty, cost, isNew:true});
         }
     }
 
     if(items.length === 0) { showToast('Kamida bitta mahsulot va miqdorini kiriting!', 'error'); return; }
 
     db.stockIns = db.stockIns || [];
-    db.stockIns.push({ id: Date.now(), date, supplier, items });
+    logAudit('Kirim qilindi', `${supplier ? supplier + ': ' : ''}${items.map(i => i.name + ' +' + i.qty).join(', ')}`);
+    db.stockIns.push({ id: newId(), date, supplier, items });
 
     saveDB();
     closeModal();
@@ -2009,16 +2046,19 @@ function openProductModal(editId) {
                 </select>
                 <input type="text" id="pNewCategory" placeholder="Yangi kategoriya nomi" class="hidden w-full px-4 py-2 border border-cyan-300 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="number" id="pPrice" value="${p?p.price:''}" placeholder="Sotish narxi" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
-                    <input type="number" id="pCost" value="${p?p.cost:''}" placeholder="Sotib olish narxi" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                    <label class="text-xs text-slate-500">Sotish narxi<input type="number" step="any" id="pPrice" value="${p?p.price:''}" placeholder="Sotish narxi" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none"></label>
+                    <label class="text-xs text-slate-500">Sotib olish narxi<input type="number" step="any" id="pCost" value="${p?p.cost:''}" placeholder="Sotib olish narxi" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none"></label>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <input type="number" id="pStock" value="${p?p.stock:''}" placeholder="Qoldiq" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
-                    <input type="number" id="pMinStock" value="${p?p.minStock:''}" placeholder="Minimal qoldiq" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                    <label class="text-xs text-slate-500">Qoldiq<input type="number" step="any" id="pStock" value="${p?p.stock:''}" placeholder="Qoldiq" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none"></label>
+                    <label class="text-xs text-slate-500">Minimal qoldiq<input type="number" step="any" id="pMinStock" value="${p?p.minStock:''}" placeholder="Minimal qoldiq" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none"></label>
                 </div>
-                <div class="flex gap-2">
-                    <input type="text" id="pBarcode" value="${p?escapeHtml(p.barcode):''}" placeholder="Shtrix-kod" class="flex-1 px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
-                    <button type="button" onclick="toggleInlineScanner('pBarcode')" class="px-4 border border-cyan-300 text-cyan-600 rounded-lg hover:bg-cyan-50" title="Kamera bilan skanerlash"><i class="fas fa-camera"></i></button>
+                <div class="grid grid-cols-2 gap-3">
+                    <select id="pUnit" class="w-full px-4 py-2 border border-slate-200 rounded-lg bg-white">${[...new Set([...UNITS, unitOf(p)])].map(u=>`<option ${unitOf(p)===u?'selected':''}>${escapeHtml(u)}</option>`).join('')}</select>
+                    <div class="flex gap-2">
+                        <input type="text" id="pBarcode" value="${p?escapeHtml(p.barcode):''}" placeholder="Shtrix-kod (bo'sh = o'zi)" class="flex-1 px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                        <button type="button" onclick="toggleInlineScanner('pBarcode')" class="px-4 border border-cyan-300 text-cyan-600 rounded-lg hover:bg-cyan-50" title="Kamera bilan skanerlash"><i class="fas fa-camera"></i></button>
+                    </div>
                 </div>
                 <div id="inlineScannerArea" class="hidden rounded-xl overflow-hidden bg-black" style="min-height:220px;"></div>
                 <div class="flex gap-3 mt-4">
@@ -2043,11 +2083,14 @@ function saveProduct(editId) {
     let category = document.getElementById('pCategory').value;
     const price = parseInt(document.getElementById('pPrice').value)||0;
     const cost = parseInt(document.getElementById('pCost').value)||0;
-    const stock = parseInt(document.getElementById('pStock').value)||0;
-    const minStock = parseInt(document.getElementById('pMinStock').value)||0;
+    const stock = parseNum(document.getElementById('pStock').value);
+    const unit = document.getElementById('pUnit').value;
+    const minStock = parseNum(document.getElementById('pMinStock').value);
     const barcode = document.getElementById('pBarcode').value.trim();
 
     if(!name) { showToast('Nomi kiritilishi shart!', 'error'); return; }
+    const same = barcode && db.products.find(x => x.barcode === barcode && x.id !== editId);
+    if(same) { showToast('Bu shtrix-kod boshqa mahsulotda bor: ' + same.name, 'error'); return; }
 
     if(category === '__new__') {
         const newCat = document.getElementById('pNewCategory').value.trim();
@@ -2062,11 +2105,11 @@ function saveProduct(editId) {
             if(p.price !== price || p.cost !== cost) {
                 logAudit('Mahsulot narxi o\'zgartirildi', `${name}: narx ${p.price}→${price} so'm, tan narx ${p.cost}→${cost} so'm`);
             }
-            Object.assign(p, {name, category, price, cost, stock, minStock, barcode});
+            if(p.stock !== stock) logAudit('Qoldiq qo\'lda o\'zgartirildi', `${name}: ${p.stock}→${stock}`);
+            Object.assign(p, {name, category, price, cost, stock, unit, minStock, barcode: barcode || nextBarcode()});
         }
     } else {
-        const newId = Math.max(...db.products.map(x=>x.id),0)+1;
-        db.products.push({id:newId, name, category, price, cost, stock, barcode, minStock});
+        db.products.push({id:newId(), name, category, price, cost, stock, unit, barcode: barcode || nextBarcode(), minStock});
     }
     saveDB(); closeModal(); renderInventory(); showToast('Saqlandi!');
 }
@@ -2080,97 +2123,74 @@ function deleteProduct(id) {
     saveDB(); renderInventory(); showToast('O\'chirildi!');
 }
 
-const INVENTORY_IMPORT_HEADERS = ['Nomi','Kategoriya','Shtrix-kod','Narxi','Tan narxi','Qoldiq','Minimal qoldiq'];
-
+async function downloadXlsx(rows, title, name) {
+    try { downloadBlob(await (await api('xlsx', { rows, title })).blob(), name); showToast('Excel fayl yuklandi!'); }
+    catch(e) { showToast(e.message, 'error'); }
+}
 function exportInventoryCSV() {
-    if(typeof XLSX === 'undefined') { showToast('Excel kutubxonasi yuklanmadi, internetni tekshiring!', 'error'); return; }
-    const rows = [INVENTORY_IMPORT_HEADERS, ...db.products.map(p=>[p.name, p.category, p.barcode, p.price, p.cost, p.stock, p.minStock])];
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Ombor');
-    XLSX.writeFile(wb, 'santex-ombor.xlsx');
-    showToast('Excel fayl yuklandi!');
+    if(!requireAdmin()) return;
+    const rows = [['Nomi','Kategoriya','Shtrix-kod','Sotish narxi','Tannarx','Qoldiq','Birlik','Minimal qoldiq']];
+    db.products.forEach(p => rows.push([p.name, p.category, p.barcode, p.price, p.cost, p.stock, unitOf(p), p.minStock]));
+    downloadXlsx(rows, 'Ombor', 'santex-ombor-' + dayKey(new Date()) + '.xlsx');
 }
 
-// Vergul ichida ham (masalan mahsulot nomida) to'g'ri ishlaydigan oddiy CSV qatorini ajratuvchi
-function parseCsvLine(line) {
-    const result = [];
-    let cur = '', inQuotes = false;
-    for(let i=0; i<line.length; i++) {
-        const ch = line[i];
-        if(inQuotes) {
-            if(ch === '"') { if(line[i+1] === '"') { cur += '"'; i++; } else inQuotes = false; }
-            else cur += ch;
-        } else {
-            if(ch === '"') inQuotes = true;
-            else if(ch === ',') { result.push(cur); cur = ''; }
-            else cur += ch;
-        }
-    }
-    result.push(cur);
-    return result;
-}
-
-function importInventoryFile(event) {
-    if(!requireAdmin()) { event.target.value=''; return; }
+// Excel (.xlsx) yoki CSV. Ustunlar nomiga qarab topiladi, tartibi muhim emas.
+const IMPORT_COLS = {
+    name: /^(nomi|nom|mahsulot|tovar|наименование|название|товар)/i,
+    category: /^(kategoriya|toifa|guruh|категория|группа)/i,
+    barcode: /^(shtrix|barkod|barcode|kod|штрих|код)/i,
+    cost: /^(sotib olish|tan ?narx|kelish|kirim narx|закуп|себестоимость|приход)/i,
+    price: /^(sotish|sotuv|narx|цена|розн)/i,
+    stock: /^(qoldiq|miqdor|soni|dona|остаток|кол)/i,
+    unit: /^(birlik|o'lchov|ед)/i,
+    minStock: /^(min)/i
+};
+async function importInventoryCSV(event) {
     const file = event.target.files[0];
-    if(!file) return;
-    const isExcel = /\.(xlsx|xls)$/i.test(file.name);
-    const reader = new FileReader();
-    reader.onload = function(e) {
-        try {
-            let rows;
-            if(isExcel) {
-                if(typeof XLSX === 'undefined') { showToast('Excel kutubxonasi yuklanmadi, internetni tekshiring!', 'error'); event.target.value=''; return; }
-                const wb = XLSX.read(e.target.result, {type:'array'});
-                const sheet = wb.Sheets[wb.SheetNames[0]];
-                rows = XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:''});
-            } else {
-                rows = e.target.result.split(/\r?\n/).filter(l=>l.trim().length>0).map(parseCsvLine);
-            }
-            processInventoryImportRows(rows);
-        } catch(err) {
-            console.error(err);
-            showToast('Faylni o\'qib bo\'lmadi!', 'error');
-        }
-        event.target.value = '';
-    };
-    if(isExcel) reader.readAsArrayBuffer(file);
-    else reader.readAsText(file);
-}
-
-// rows[0] - sarlavha qatori (o'tkazib yuboriladi), qolganlari - mahsulotlar.
-// Har bir qator: [Nomi, Kategoriya, Shtrix-kod, Narxi, Tan narxi, Qoldiq, Minimal qoldiq]
-function processInventoryImportRows(rows) {
-    if(!rows || rows.length < 2) { showToast('Fayl bo\'sh yoki noto\'g\'ri!', 'error'); return; }
-    let added = 0, updated = 0;
-    for(let i=1; i<rows.length; i++) {
-        const cols = rows[i];
-        if(!cols || cols.length < 1) continue;
-        const name = (cols[0]||'').toString().trim();
-        if(!name) continue;
-        const category = (cols[1]||'').toString().trim();
-        const barcode = (cols[2]||'').toString().trim();
-        const priceNum = parseInt(cols[3])||0;
-        const costNum = parseInt(cols[4])||0;
-        const stockNum = parseInt(cols[5])||0;
-        const minStockNum = cols[6]!==undefined && cols[6]!=='' ? (parseInt(cols[6])||0) : 5;
-
-        let existing = db.products.find(p=>p.barcode && barcode && p.barcode===barcode);
-        if(!existing) existing = db.products.find(p=>p.name.toLowerCase()===name.toLowerCase());
-        if(existing) {
-            Object.assign(existing, {name, category: category||existing.category, price: priceNum, cost: costNum, stock: stockNum, minStock: cols[6]!==undefined && cols[6]!=='' ? minStockNum : existing.minStock});
-            updated++;
-        } else {
-            if(category && !db.categories.includes(category)) db.categories.push(category);
-            const newId = Math.max(...db.products.map(x=>x.id),0)+1;
-            db.products.push({id:newId, name, category: category||db.categories[0]||'Boshqa', price: priceNum, cost: costNum, stock: stockNum, barcode: barcode||('IMP'+newId), minStock: minStockNum});
-            added++;
-        }
+    event.target.value = '';
+    if(!file || !requireAdmin()) return;
+    let rows;
+    try { rows = (await apiJson('read-table', file, true)).rows; } catch(e) { showToast(e.message, 'error'); return; }
+    let head = -1, map = {};
+    for(let r = 0; r < Math.min(rows.length, 15) && head < 0; r++) {
+        const m = {};
+        rows[r].forEach((cell, i) => {
+            const t = String(cell).trim();
+            const key = Object.keys(IMPORT_COLS).find(k => IMPORT_COLS[k].test(t) && m[k] === undefined);
+            if(key) m[key] = i;
+        });
+        if(m.name !== undefined && Object.keys(m).length > 1) { head = r; map = m; }
     }
+    if(head < 0) { showToast('Faylda "Nomi" va "Narxi" yoki "Qoldiq" ustunlari topilmadi. Avval "Excel" tugmasi bilan namuna yuklab oling.', 'error'); return; }
+    const list = [];
+    rows.slice(head + 1).forEach(row => {
+        const get = k => map[k] === undefined ? '' : String(row[map[k]] === undefined ? '' : row[map[k]]).trim();
+        if(get('name')) list.push(Object.keys(IMPORT_COLS).reduce((o, k) => (o[k] = get(k), o), {}));
+    });
+    if(!list.length) { showToast('Faylda mahsulot topilmadi!', 'error'); return; }
+    const byCode = new Map(), byName = new Map();
+    db.products.forEach(p => { if(p.barcode) byCode.set(p.barcode, p); byName.set(p.name.toLowerCase(), p); });
+    const find = x => (x.barcode && byCode.get(x.barcode)) || byName.get(x.name.toLowerCase());
+    const upd = list.filter(find).length;
+    if(!confirm(`${list.length} ta mahsulot topildi: ${upd} tasi yangilanadi, ${list.length - upd} tasi yangi qo'shiladi.\n\nQoldiq fayldagi songa TENGLASHTIRILADI (qo'shilmaydi). Davom etasizmi?`)) return;
+    let added = 0;
+    list.forEach(x => {
+        let p = find(x);
+        const cat = x.category || (p ? p.category : db.categories[0] || 'Boshqa');
+        if(!db.categories.includes(cat)) db.categories.push(cat);
+        if(!p) {
+            p = { id: newId(), name: x.name, category: cat, price: 0, cost: 0, stock: 0, unit: 'dona', barcode: x.barcode || nextBarcode(), minStock: 5 };
+            db.products.push(p); added++;
+        }
+        p.name = x.name; p.category = cat;
+        if(x.barcode) p.barcode = x.barcode;
+        if(x.unit) p.unit = x.unit;
+        ['price','cost','stock','minStock'].forEach(k => { if(x[k] !== '') p[k] = parseNum(x[k]); });
+        byCode.set(p.barcode, p); byName.set(p.name.toLowerCase(), p);
+    });
+    logAudit('Excel yuklandi', `${list.length - added} ta yangilandi, ${added} ta yangi`);
     saveDB(); renderInventory();
-    logAudit('Omborga ommaviy yuklash', `${added} ta yangi, ${updated} ta yangilandi`);
-    showToast(`Yuklandi: ${updated} yangilandi, ${added} qo'shildi!`);
+    showToast(`Yuklandi: ${list.length - added} ta yangilandi, ${added} ta qo'shildi!`);
 }
 
 // ==================== CRM ====================
@@ -2178,13 +2198,13 @@ function renderCRM() {
     const search = document.getElementById('crmSearch').value.toLowerCase();
     const filtered = db.customers.filter(c=>c.name.toLowerCase().includes(search)||c.phone.includes(search));
     
-    const today = new Date().toISOString().split('T')[0];
-    document.getElementById('crmTable').innerHTML = filtered.map(c=>{
+    const today = dayKey(new Date());
+    document.getElementById('crmTable').innerHTML = filtered.map((c,n)=>{
         const overdue = c.debt>0 && c.debtDueDate && c.debtDueDate < today;
         const dueSoon = c.debt>0 && c.debtDueDate && c.debtDueDate === today;
         return `
         <tr class="hover:bg-slate-50 ${overdue?'bg-red-50':''}">
-            <td class="py-3 px-4">${c.id}</td>
+            <td class="py-3 px-4">${n+1}</td>
             <td class="py-3 px-4 font-medium">${escapeHtml(c.name)}</td>
             <td class="py-3 px-4 text-slate-500">${escapeHtml(c.phone)}</td>
             <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(c.address)}</td>
@@ -2274,8 +2294,7 @@ function openCustomerModal(editId) {
             Object.assign(c, {name, phone, address, debt, debtDueDate});
         }
     } else {
-        const newId = Math.max(...db.customers.map(x=>x.id),0)+1;
-        db.customers.push({id:newId, name, phone, address, debt, debtDueDate, totalPurchases:0});
+        db.customers.push({id:newId(), name, phone, address, debt, debtDueDate, totalPurchases:0});
     }
     saveDB(); closeModal(); renderCRM(); showToast('Mijoz saqlandi!');
 }
@@ -2314,7 +2333,7 @@ function openDebtPaymentModal(id) {
                 <div class="space-y-1.5 max-h-40 overflow-y-auto">
                     ${history.map(p=>`
                         <div class="flex justify-between text-sm">
-                            <span class="text-slate-400 text-xs">${p.date.slice(0,10)} ${p.date.slice(11,16)}</span>
+                            <span class="text-slate-400 text-xs">${dayKey(p.date)} ${hm(p.date)}</span>
                             <span class="font-medium text-green-600">+${formatMoney(p.amount)}</span>
                         </div>
                     `).join('') || '<p class="text-slate-300 text-xs">Hali to\'lov bo\'lmagan</p>'}
@@ -2335,7 +2354,7 @@ function payDebt(id) {
     if(c.debt <= 0) c.debtDueDate = null;
     else if(newDueDate && newDueDate.value) c.debtDueDate = newDueDate.value;
     db.debtPayments = db.debtPayments || [];
-    db.debtPayments.push({id:Date.now(), customerId:id, amount, date:new Date().toISOString()});
+    db.debtPayments.push({id:newId(), customerId:id, amount, date:new Date().toISOString()});
     saveDB();
     closeModal();
     renderCRM();
@@ -2355,7 +2374,7 @@ function openDebtHistoryModal(id) {
             <div class="space-y-2 max-h-72 overflow-y-auto mb-4">
                 ${history.map(p=>`
                     <div class="flex justify-between items-center p-2.5 bg-slate-50 rounded-lg text-sm">
-                        <span class="text-slate-500">${p.date.slice(0,10)} ${p.date.slice(11,16)}</span>
+                        <span class="text-slate-500">${dayKey(p.date)} ${hm(p.date)}</span>
                         <span class="font-bold text-green-600">+${formatMoney(p.amount)}</span>
                     </div>
                 `).join('') || '<p class="text-slate-400 text-sm text-center py-6">Hali to\'lov bo\'lmagan</p>'}
@@ -2398,7 +2417,7 @@ function openCampaignModal() {
                     <option value="boshqa">Boshqa</option>
                 </select>
                 <textarea id="campContent" placeholder="Mazmuni" rows="3" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none resize-none"></textarea>
-                <input type="date" id="campDate" value="${new Date().toISOString().split('T')[0]}" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                <input type="date" id="campDate" value="${dayKey(new Date())}" class="w-full px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
                 <div class="flex gap-3 mt-4">
                     <button onclick="saveCampaign()" class="flex-1 bg-cyan-600 text-white py-2 rounded-lg hover:bg-cyan-700 transition">Saqlash</button>
                     <button onclick="closeModal()" class="flex-1 border border-slate-200 py-2 rounded-lg hover:bg-slate-50">Bekor qilish</button>
@@ -2417,8 +2436,7 @@ function saveCampaign() {
     
     if(!name || !content) { showToast('Barcha maydonlarni to\'ldiring!', 'error'); return; }
     
-    const newId = Math.max(...db.campaigns.map(x=>x.id),0)+1;
-    db.campaigns.push({id:newId, name, type, content, date, status:'active'});
+    db.campaigns.push({id:newId(), name, type, content, date, status:'active'});
     saveDB(); closeModal(); renderMarketing(); showToast('Kampaniya yaratildi!');
 }
 
@@ -2434,13 +2452,13 @@ function deleteCampaign(id) {
 // ==================== EMPLOYEES ====================
 function getTimeNow() {
     const d = new Date();
-    return d.toLocaleTimeString('uz-UZ', {hour:'2-digit', minute:'2-digit'});
+    return hm(d);
 }
 
 // Har bir xodim uchun "bugun"gi davomat yozuvini tekshiradi; agar sana o'zgargan bo'lsa
 // avvalgi kunni tarixga (attendanceLog) yozib, checkIn/checkOut'ni tozalaydi.
 function ensureAttendanceToday(e) {
-    const today = new Date().toISOString().split('T')[0];
+    const today = dayKey(new Date());
     if (e.attendanceDate !== today) {
         if (e.attendanceDate && (e.checkIn || e.checkOut)) {
             e.attendanceLog = e.attendanceLog || [];
@@ -2454,8 +2472,9 @@ function ensureAttendanceToday(e) {
 }
 
 function renderEmployees() {
+    const before = JSON.stringify(db.employees);
     db.employees.forEach(ensureAttendanceToday);
-    saveDB();
+    if(JSON.stringify(db.employees) !== before) saveDB();
 
     document.getElementById('employeeTable').innerHTML = db.employees.map((e,i)=>`
         <tr class="hover:bg-slate-50">
@@ -2497,7 +2516,7 @@ function checkInEmployee(id) {
     if(e.checkIn) return;
     e.checkIn = getTimeNow();
     saveDB(); renderEmployees();
-    showToast(escapeHtml(e.name) + ' ish boshladi: ' + e.checkIn);
+    showToast(e.name + ' ish boshladi: ' + e.checkIn);
 }
 
 function checkOutEmployee(id) {
@@ -2508,7 +2527,7 @@ function checkOutEmployee(id) {
     if(e.checkOut) return;
     e.checkOut = getTimeNow();
     saveDB(); renderEmployees();
-    showToast(escapeHtml(e.name) + ' ishni tugatdi: ' + e.checkOut);
+    showToast(e.name + ' ishni tugatdi: ' + e.checkOut);
 }
 
 function openEmployeeModal(editId) {
@@ -2551,8 +2570,7 @@ function saveEmployee(editId) {
             Object.assign(e, {name, role, phone, salary, hireDate});
         }
     } else {
-        const newId = Math.max(...db.employees.map(x=>x.id),0)+1;
-        db.employees.push({id:newId, name, role, phone, salary, hireDate, attendanceDate:null, checkIn:null, checkOut:null, attendanceLog:[]});
+        db.employees.push({id:newId(), name, role, phone, salary, hireDate, attendanceDate:null, checkIn:null, checkOut:null, attendanceLog:[]});
     }
     saveDB(); closeModal(); renderEmployees(); showToast('Xodim saqlandi!');
 }
@@ -2568,10 +2586,14 @@ function deleteEmployee(id) {
 
 // ==================== REPORTS ====================
 function initReports() {
-    const today = new Date().toISOString().split('T')[0];
-    const firstOfMonth = today.slice(0,8) + '01';
-    document.getElementById('repFrom').value = firstOfMonth;
-    document.getElementById('repTo').value = today;
+    if(!document.getElementById('repFrom').value) return setRepDays(0);
+    generateReport();
+}
+function setRepDays(n) {
+    const d = new Date();
+    document.getElementById('repTo').value = dayKey(d);
+    if(n === 'oy') d.setDate(1); else d.setDate(d.getDate() - n);
+    document.getElementById('repFrom').value = dayKey(d);
     generateReport();
 }
 
@@ -2582,7 +2604,7 @@ function generateReport() {
     
     if(!from || !to) { showToast('Sanalarni tanlang!', 'error'); return; }
     
-    const fromDate = new Date(from); const toDate = new Date(to);
+    const fromDate = new Date(from + 'T00:00:00'); const toDate = new Date(to + 'T00:00:00');
     toDate.setHours(23,59,59,999);
     
     const filteredOrders = db.orders.filter(o => {
@@ -2592,7 +2614,25 @@ function generateReport() {
     
     let html = '';
     
-    if(type==='sales') {
+    if(type==='kassa') {
+        const inRange = x => { const d = new Date(x.date); return d >= fromDate && d <= toDate; };
+        const by = { cash:0, card:0, transfer:0, nasiya:0 };
+        filteredOrders.forEach(o => by[o.payment] = (by[o.payment]||0) + (o.paid === undefined ? o.total : o.paid));
+        const debtIn = (db.debtPayments||[]).filter(inRange).reduce((s,p)=>s+p.amount,0);
+        const back = (db.returns||[]).filter(inRange).reduce((s,r)=>s+(r.total-(r.fromDebt===undefined?(r.method==='debt'?r.total:0):r.fromDebt)),0);
+        const debtOut = filteredOrders.reduce((s,o)=>s+(o.debtAdded||0),0);
+        const total = by.cash + by.card + by.transfer + by.nasiya + debtIn - back;
+        const row = (n, v, cls='') => `<tr class="${cls}"><td class="py-3 px-4">${n}</td><td class="py-3 px-4 text-right font-medium">${formatMoney(v)}</td></tr>`;
+        html = `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div class="bg-green-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Haqiqatda tushgan pul</p><p class="text-2xl font-bold text-green-700">${formatMoney(total)}</p></div>
+                <div class="bg-orange-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Nasiyaga (qarzga) berildi</p><p class="text-2xl font-bold text-orange-700">${formatMoney(debtOut)}</p></div>
+            </div>
+            <table class="w-full text-sm"><thead class="bg-slate-50 text-slate-500"><tr><th class="text-left py-3 px-4">Turi</th><th class="text-right py-3 px-4">Summa</th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+                ${row('Naqd sotuv', by.cash)}${row('Karta', by.card)}${row("O'tkazma", by.transfer)}${row("Nasiya savdoda oldindan to'langan", by.nasiya)}${row("Eski qarzlar to'landi", debtIn)}${row('Qaytarilgan tovar puli', -back)}${row('JAMI TUSHUM', total, 'font-bold bg-slate-50')}
+            </tbody></table>`;
+    } else if(type==='sales') {
         const total = filteredOrders.reduce((s,o)=>s+orderNetTotal(o),0);
         const count = filteredOrders.length;
         const avg = count>0 ? total/count : 0;
@@ -2611,7 +2651,7 @@ function generateReport() {
                             const c = db.customers.find(x=>x.id==o.customerId);
                             const net = orderNetTotal(o);
                             const returnedAmount = o.total - net;
-                            return `<tr><td class="py-3 px-4">#${o.id.toString().slice(-6)}</td><td class="py-3 px-4">${c?escapeHtml(c.name):'Noma\'lum'}</td><td class="py-3 px-4 text-right font-medium">${formatMoney(net)}${returnedAmount>0?`<div class="text-[10px] text-orange-500 mt-1">Qaytarilgan: -${formatMoney(returnedAmount)}</div>`:''}</td><td class="py-3 px-4 text-center"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded">${PAYMENT_LABELS[o.payment]||o.payment}</span>${o.debtAdded>0?`<div class="text-[10px] text-red-500 mt-1">Qarz: ${formatMoney(o.debtAdded)}</div>`:''}</td><td class="py-3 px-4 text-slate-500 text-xs">${o.date.slice(0,10)} ${o.date.slice(11,16)}</td><td class="py-3 px-4 text-center"><button onclick="showReceipt(db.orders.find(x=>x.id===${o.id}))" class="text-cyan-600 hover:text-cyan-800 mr-2" title="Chek"><i class="fas fa-receipt"></i></button><button onclick="openReturnModal(${o.id})" class="text-orange-500 hover:text-orange-700" title="Qaytarish"><i class="fas fa-rotate-left"></i></button></td></tr>`;
+                            return `<tr><td class="py-3 px-4">#${o.id.toString().slice(-6)}</td><td class="py-3 px-4">${c?escapeHtml(c.name):'Oddiy mijoz'}</td><td class="py-3 px-4 text-right font-medium">${formatMoney(net)}${returnedAmount>0?`<div class="text-[10px] text-orange-500 mt-1">Qaytarilgan: -${formatMoney(returnedAmount)}</div>`:''}</td><td class="py-3 px-4 text-center"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded">${PAYMENT_LABELS[o.payment]||o.payment}</span>${o.debtAdded>0?`<div class="text-[10px] text-red-500 mt-1">Qarz: ${formatMoney(o.debtAdded)}</div>`:''}</td><td class="py-3 px-4 text-slate-500 text-xs">${dayKey(o.date)} ${hm(o.date)}</td><td class="py-3 px-4 text-center"><button onclick="showReceipt(db.orders.find(x=>x.id===${o.id}))" class="text-cyan-600 hover:text-cyan-800 mr-2" title="Chek"><i class="fas fa-receipt"></i></button><button onclick="openReturnModal(${o.id})" class="text-orange-500 hover:text-orange-700" title="Qaytarish"><i class="fas fa-rotate-left"></i></button></td></tr>`;
                         }).join('') || '<tr><td colspan="6" class="py-8 text-center text-slate-400">Ma\'lumot topilmadi</td></tr>'}
                     </tbody>
                 </table>
@@ -2620,7 +2660,7 @@ function generateReport() {
     } else if(type==='products') {
         const productSales = {};
         filteredOrders.forEach(o => o.items.forEach(i => {
-            productSales[i.name] = (productSales[i.name]||0) + orderItemNetQty(i);
+            productSales[i.name] = roundQty((productSales[i.name]||0) + orderItemNetQty(i));
         }));
         const sorted = Object.entries(productSales).filter(s=>s[1]>0).sort((a,b)=>b[1]-a[1]);
 
@@ -2628,7 +2668,7 @@ function generateReport() {
             <h3 class="font-bold text-slate-800 mb-4">Eng ko'p sotilgan mahsulotlar (qaytarilganlar ayirilgan)</h3>
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead class="bg-slate-50 text-slate-500"><tr><th class="text-left py-3 px-4">#</th><th class="text-left py-3 px-4">Mahsulot</th><th class="text-right py-3 px-4">Sotilgan (dona)</th></tr></thead>
+                    <thead class="bg-slate-50 text-slate-500"><tr><th class="text-left py-3 px-4">#</th><th class="text-left py-3 px-4">Mahsulot</th><th class="text-right py-3 px-4">Sotilgan miqdor</th></tr></thead>
                     <tbody class="divide-y divide-slate-100">
                         ${sorted.map((s,i)=>`<tr><td class="py-3 px-4">${i+1}</td><td class="py-3 px-4 font-medium">${escapeHtml(s[0])}</td><td class="py-3 px-4 text-right font-bold">${s[1]}</td></tr>`).join('') || '<tr><td colspan="3" class="py-8 text-center text-slate-400">Ma\'lumot topilmadi</td></tr>'}
                     </tbody>
@@ -2637,14 +2677,15 @@ function generateReport() {
         `;
     } else if(type==='profit') {
         const totalRevenue = filteredOrders.reduce((s,o)=>s+orderNetTotal(o),0);
-        const totalCost = filteredOrders.reduce((s,o)=>s+o.items.reduce((is,i)=>is+(orderItemNetQty(i)*(db.products.find(p=>p.id==i.productId)?.cost||0)),0),0);
+        const costs = new Map(db.products.map(p=>[String(p.id), p.cost]));
+        const totalCost = filteredOrders.reduce((s,o)=>s+o.items.reduce((is,i)=>is+(orderItemNetQty(i)*(i.cost!==undefined?i.cost:(costs.get(String(i.productId))||0))),0),0);
         const profit = totalRevenue - totalCost;
         
         html = `
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <div class="bg-green-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Tushum</p><p class="text-2xl font-bold text-green-700">${formatMoney(totalRevenue)}</p></div>
-                <div class="bg-red-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Xarajat</p><p class="text-2xl font-bold text-red-700">${formatMoney(totalCost)}</p></div>
-                <div class="bg-cyan-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Sof foyda</p><p class="text-2xl font-bold text-cyan-700">${formatMoney(profit)}</p></div>
+                <div class="bg-red-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Sotilgan tovar tannarxi</p><p class="text-2xl font-bold text-red-700">${formatMoney(totalCost)}</p></div>
+                <div class="bg-cyan-50 p-4 rounded-xl"><p class="text-slate-500 text-sm">Foyda (oylik, ijara ayirilmagan)</p><p class="text-2xl font-bold text-cyan-700">${formatMoney(profit)}</p></div>
             </div>
             <div class="bg-slate-50 p-4 rounded-xl">
                 <p class="text-sm text-slate-600">Foydali ish ko'rsatkichi: <span class="font-bold ${profit>=0?'text-green-600':'text-red-600'}">${totalRevenue>0 ? ((profit/totalRevenue)*100).toFixed(1) : 0}%</span></p>
@@ -2669,7 +2710,7 @@ function generateReport() {
                         ${filteredReturns.map(r=>{
                             const c = db.customers.find(x=>x.id==r.customerId);
                             return `<tr>
-                                <td class="py-3 px-4 text-slate-500 text-xs">${r.date.slice(0,10)} ${r.date.slice(11,16)}</td>
+                                <td class="py-3 px-4 text-slate-500 text-xs">${dayKey(r.date)} ${hm(r.date)}</td>
                                 <td class="py-3 px-4">${c?escapeHtml(c.name):"Oddiy mijoz"}</td>
                                 <td class="py-3 px-4 text-slate-600 text-xs">${r.items.map(i=>escapeHtml(i.name)+' x'+i.qty).join(', ')}</td>
                                 <td class="py-3 px-4 text-right font-medium text-orange-600">${formatMoney(r.total)}</td>
@@ -2687,7 +2728,7 @@ function generateReport() {
         // qarzdorlarning JORIY holatini ko'rsatadi (mustaqil xavfsizlik
         // yozuvi sifatida - tizimga nima bo'lsa ham qarzlar haqida
         // to'liq ma'lumot qo'lingizda qolishi uchun).
-        const today = new Date().toISOString().split('T')[0];
+        const today = dayKey(new Date());
         const debtors = db.customers.filter(c=>c.debt>0).sort((a,b)=>b.debt-a.debt);
         const totalDebt = debtors.reduce((s,c)=>s+c.debt,0);
         const overdueCount = debtors.filter(c=>c.debtDueDate && c.debtDueDate < today).length;
@@ -2711,7 +2752,7 @@ function generateReport() {
                                 <td class="py-3 px-4 text-right font-bold text-red-600">${formatMoney(c.debt)}</td>
                                 <td class="py-3 px-4 text-slate-500">${c.debtDueDate?escapeHtml(c.debtDueDate):'-'}</td>
                                 <td class="py-3 px-4 text-center">${overdue?'<span class="bg-red-100 text-red-700 text-xs px-2 py-1 rounded-full font-bold">Muddati o\'tgan</span>':(c.debtDueDate?'<span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-full">Muddatida</span>':'-')}</td>
-                                <td class="py-3 px-4 text-slate-500 text-xs">${lastPay?formatMoney(lastPay.amount)+' — '+lastPay.date.slice(0,10):'-'}</td>
+                                <td class="py-3 px-4 text-slate-500 text-xs">${lastPay?formatMoney(lastPay.amount)+' — '+dayKey(lastPay.date):'-'}</td>
                             </tr>`;
                         }).join('') || '<tr><td colspan="6" class="py-8 text-center text-slate-400">Qarzdorlar yo\'q</td></tr>'}
                     </tbody>
@@ -2734,7 +2775,7 @@ function generateReport() {
                     <tbody class="divide-y divide-slate-100">
                         ${filteredAudit.map(a=>`
                             <tr>
-                                <td class="py-3 px-4 text-slate-500 text-xs whitespace-nowrap">${a.date.slice(0,10)} ${a.date.slice(11,16)}</td>
+                                <td class="py-3 px-4 text-slate-500 text-xs whitespace-nowrap">${dayKey(a.date)} ${hm(a.date)}</td>
                                 <td class="py-3 px-4">${escapeHtml(a.userName)} <span class="text-slate-400 text-xs">(${a.userRole==='admin'?'admin':'kassir'})</span></td>
                                 <td class="py-3 px-4 font-medium text-slate-700">${escapeHtml(a.action)}</td>
                                 <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(a.details||'-')}</td>
@@ -2747,13 +2788,14 @@ function generateReport() {
     }
 
     document.getElementById('reportContent').innerHTML = html;
+    document.getElementById('reportPrintHead').innerHTML = `<h2 style="font-size:18px;font-weight:700">${escapeHtml(shop().shopName)}: ${REPORT_TYPE_LABELS[type]}</h2><p style="margin-bottom:10px">${from} dan ${to} gacha</p>`;
 }
 
 function printReport() {
     window.print();
 }
 
-const REPORT_TYPE_LABELS = {sales:'Sotuvlar', products:'Mahsulotlar', profit:'Foyda', returns:'Qaytarishlar', debtors:'Qarzdorlar', audit:'Audit jurnal'};
+const REPORT_TYPE_LABELS = {kassa:'Kassa', sales:'Sotuvlar', products:'Mahsulotlar', profit:'Foyda', returns:'Qaytarishlar', debtors:'Qarzdorlar', audit:'Audit jurnal'};
 
 // Ekranda ko'rinib turgan hisobot jadvalidan sarlavha va qatorlarni o'qib oladi
 // (Excel/PDF eksport ikkalasi ham shundan foydalanadi - shu jadvalda nima
@@ -2770,39 +2812,21 @@ function getCurrentReportTable() {
 
 function exportReportExcel() {
     const t = getCurrentReportTable();
-    if(!t || t.rows.length===0) { showToast('Avval hisobotni shakllantiring!', 'error'); return; }
-    if(typeof XLSX === 'undefined') { showToast('Excel kutubxonasi yuklanmadi, internetni tekshiring!', 'error'); return; }
+    if(!t || t.rows.length===0) { showToast('Bu hisobotda jadval yo\'q!', 'error'); return; }
+    // "12 500 so'm" -> Excelda hisoblasa bo'ladigan son
+    const rows = t.rows.map(r => r.map(v => /^-?[\d ]+ so'm$/.test(v) ? parseNum(v) : v));
     const type = document.getElementById('repType').value;
-    const ws = XLSX.utils.aoa_to_sheet([t.headers, ...t.rows]);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, REPORT_TYPE_LABELS[type]||'Hisobot');
-    XLSX.writeFile(wb, `santex-${type}-${new Date().toISOString().split('T')[0]}.xlsx`);
-    showToast('Excel fayl yuklandi!');
-}
-
-function exportReportPDF() {
-    const t = getCurrentReportTable();
-    if(!t || t.rows.length===0) { showToast('Avval hisobotni shakllantiring!', 'error'); return; }
-    if(typeof window.jspdf === 'undefined') { showToast('PDF kutubxonasi yuklanmadi, internetni tekshiring!', 'error'); return; }
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const type = document.getElementById('repType').value;
-    const from = document.getElementById('repFrom').value;
-    const to = document.getElementById('repTo').value;
-    doc.setFontSize(14);
-    doc.text('Santex Express - ' + (REPORT_TYPE_LABELS[type]||'Hisobot'), 14, 15);
-    doc.setFontSize(9);
-    doc.text(`${from} - ${to}`, 14, 21);
-    doc.autoTable({ head: [t.headers], body: t.rows, startY: 26, styles: { fontSize: 8 } });
-    doc.save(`santex-${type}-${new Date().toISOString().split('T')[0]}.pdf`);
-    showToast('PDF fayl yuklandi!');
+    downloadXlsx([t.headers, ...rows], REPORT_TYPE_LABELS[type]||'Hisobot', `santex-${type}-${dayKey(new Date())}.xlsx`);
 }
 
 // ==================== INIT ====================
-function refreshCurrentPage() {
+// auto = boshqa oynadan yangilik keldi: odam yozayotgan bo'lsa sahifa qayta chizilmaydi
+function refreshCurrentPage(auto) {
     const active = document.querySelector('.page.active');
     if(!active) return;
     const page = active.id.replace('page-','');
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if(auto && typing && page !== 'pos') return;
     if(page==='dashboard') renderDashboard();
     if(page==='pos') initPOS();
     if(page==='inventory') renderInventory();
@@ -2813,42 +2837,17 @@ function refreshCurrentPage() {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-    if(!sb) {
-        setSyncStatus('offline');
-        showToast('Bulutga ulanib bo\'lmadi, internetni tekshiring.', 'error');
-        document.getElementById('loginEmail').focus();
-        return;
-    }
-    // Avval saqlangan sessiya bor-yo'qligini tekshiramiz (qayta login talab qilinmasin)
-    const { data: { session } } = await sb.auth.getSession();
-    if (session && session.user) {
-        await enterApp(session.user);
-    } else {
-        document.getElementById('loginEmail').focus();
-    }
+    try {
+        const st = await apiJson('state');
+        if(st.setup) { document.getElementById('setupPage').classList.remove('hidden'); document.getElementById('setName').focus(); }
+        else if(st.user) await enterApp(st.user);
+        else { document.getElementById('loginPage').classList.remove('hidden'); document.getElementById('loginEmail').focus(); }
+    } catch(e) { showToast(e.message, 'error'); }
 });
-
-// ==================== PWA: Service Worker + O'rnatish taklifi ====================
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW ro\'yxatdan o\'tmadi', err));
-    });
-}
-
-let deferredInstallPrompt = null;
-window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredInstallPrompt = e;
-    const btn = document.getElementById('installAppBtn');
-    if(btn) btn.classList.remove('hidden');
-});
-
-function installApp() {
-    if(!deferredInstallPrompt) { showToast('Ilova allaqachon o\'rnatilgan yoki brauzeringiz qo\'llab-quvvatlamaydi', 'info'); return; }
-    deferredInstallPrompt.prompt();
-    deferredInstallPrompt.userChoice.then(() => { deferredInstallPrompt = null; document.getElementById('installAppBtn').classList.add('hidden'); });
-}
 
 </script>
+<script src="config.js"></script>
+<script src="xlsx.js"></script>
+<script src="cloud.js"></script>
 </body>
 </html>

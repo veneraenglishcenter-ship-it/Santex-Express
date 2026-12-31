@@ -1,61 +1,13 @@
-const CACHE_NAME = 'santex-express-v3';
-const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(()=>{})
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
-      keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
-    ))
-  );
-  self.clients.claim();
-});
-
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  // Faqat o'z saytimizdagi (same-origin) fayllarni keshlaymiz.
-  // Supabase, CDN va boshqa tashqi so'rovlarga tegmaymiz - ular doim tarmoqdan yuklanadi.
-  if (url.origin !== self.location.origin) return;
-
-  // Asosiy HTML sahifa uchun: har doim AVVAL tarmoqdan yangisini olishga
-  // harakat qilamiz (network-first) - shunda yangi deploy darhol ko'rinadi.
-  // Faqat internet yo'q bo'lgandagina eski (keshdagi) nusxa ko'rsatiladi.
-  const isHTML = event.request.mode === 'navigate' || event.request.destination === 'document';
-  if (isHTML) {
-    // { cache: 'no-store' } - brauzerning o'zining oddiy HTTP keshini ham
-    // butunlay chetlab o'tib, har doim serverdan chinakam yangi nusxani
-    // so'raymiz. Aks holda "network-first" mantiqimiz bo'lsa ham, brauzer
-    // ba'zan hali muddati o'tmagan eski nusxani (Service Worker'dan
-    // butunlay tashqarida) o'zi qaytarib yuborishi mumkin edi.
-    event.respondWith(
-      fetch(event.request.url, { cache: 'no-store' }).then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  // Boshqa fayllar (ikonka, manifest...) uchun avvalgidek: kesh + fon rejimida yangilash
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const network = fetch(event.request).then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => cached);
-      return cached || network;
-    })
-  );
+// Sayt fayllari qurilmada saqlanadi - internet bo'lmasa ham ochiladi
+const CACHE = 'santex-online-1';
+const FILES = ['./', 'cloud.js', 'config.js', 'fa-regular-400.woff2', 'fa-solid-900.woff2', 'fa.css', 'icon-192.png', 'icon-512.png', 'index.html', 'manifest.json', 'style.css', 'xlsx.js'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); self.skipWaiting(); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('santex') && x !== CACHE).map(x => caches.delete(x))))); self.clients.claim(); });
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
+    if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+    return r;
+  }).catch(() => caches.match(e.request, { ignoreSearch: true })));
 });
