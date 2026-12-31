@@ -898,8 +898,43 @@ function setUiScript(s) {
         b.classList.toggle('text-white', b.dataset.script === s);
         b.classList.toggle('text-slate-400', b.dataset.script !== s);
     });
+    transliterateDom(document.body, s === 'cyr');
     refreshCurrentPage();
 }
+// Butun sayt (menyu, tugmalar, sarlavhalar - mahsulot/mijoz nomlari bilan
+// cheklanmagan HAMMA matn) tanlangan alifboga o'girilishi uchun: HTML
+// daraxtini aylanib chiqib matn tugunlari va placeholder/title kabi
+// ko'rinadigan atributlarni o'giradi. Kirim maydonlarining haqiqiy
+// qiymati (value) - ya'ni foydalanuvchi kiritadigan/tahrirlaydigan
+// ma'lumotning o'zi - tegilmaydi, faqat ekranda ko'rinadigan matn o'giriladi.
+const SCRIPT_SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT']);
+function transliterateDom(root, toCyr) {
+    if (root.nodeType === 3) {
+        if (root.nodeValue && /[A-Za-zА-Яа-яЁёЎўҚқҒғҲҳ]/.test(root.nodeValue)) {
+            root.nodeValue = toCyr ? toCyrillic(root.nodeValue) : toLatin(root.nodeValue);
+        }
+        return;
+    }
+    if (root.nodeType !== 1 || SCRIPT_SKIP_TAGS.has(root.tagName)) return;
+    ['placeholder', 'title', 'aria-label'].forEach(attr => {
+        if (root.hasAttribute(attr)) {
+            const v = root.getAttribute(attr);
+            const nv = toCyr ? toCyrillic(v) : toLatin(v);
+            if (nv !== v) root.setAttribute(attr, nv);
+        }
+    });
+    for (let i = 0; i < root.childNodes.length; i++) transliterateDom(root.childNodes[i], toCyr);
+}
+let scriptDomObserver = null;
+function startScriptDomObserver() {
+    if (scriptDomObserver) return;
+    scriptDomObserver = new MutationObserver(muts => {
+        const toCyr = getUiScript() === 'cyr';
+        for (const m of muts) m.addedNodes.forEach(n => transliterateDom(n, toCyr));
+    });
+    scriptDomObserver.observe(document.body, { childList: true, subtree: true });
+}
+startScriptDomObserver();
 // Ekranda ko'rsatish uchun: foydalanuvchi tanlagan alifboga o'giradi.
 function uiText(s) {
     if (s === null || s === undefined || s === '') return s;
