@@ -230,7 +230,7 @@
                         <div class="flex gap-1.5 sm:gap-3 mb-3 flex-shrink-0">
                             <div class="flex-1 relative min-w-0">
                                 <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                                <input type="text" id="posSearch" placeholder="Mahsulot qidirish..." oninput="filterPosProducts()" class="w-full pl-9 sm:pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none">
+                                <input type="text" id="posSearch" placeholder="Mahsulot yoki shtrix-kod (F2)" oninput="filterPosProducts()" onkeydown="posSearchKey(event)" class="w-full pl-9 sm:pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none">
                             </div>
                             <select id="posCategory" onchange="filterPosProducts()" class="w-20 sm:w-auto flex-shrink-0 px-1.5 sm:px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-cyan-500 outline-none bg-white text-xs sm:text-sm"></select>
                             <button onclick="openBarcodeScannerModal()" class="flex-shrink-0 w-10 sm:w-auto flex items-center justify-center sm:px-4 py-2.5 border border-cyan-300 text-cyan-700 rounded-xl hover:bg-cyan-50 text-sm font-medium" title="Shtrix-kod skaner">
@@ -280,7 +280,7 @@
                                 </div>
                             </div>
                             <button onclick="checkout()" class="w-full bg-gradient-to-r from-cyan-600 to-blue-600 text-white py-2.5 sm:py-3 rounded-xl font-bold hover:shadow-lg transition">
-                                <i class="fas fa-check-circle mr-2"></i>Sotish
+                                <i class="fas fa-check-circle mr-2"></i>Sotish (F9)
                             </button>
                         </div>
                     </div>
@@ -899,6 +899,24 @@ function closeModal() {
 }
 document.getElementById('modalOverlay').addEventListener('click', (e) => { if(e.target.id==='modalOverlay') closeModal(); });
 
+// ==================== TEZKOR TUGMALAR (F2/F9/Esc) ====================
+// F2 - Sotish sahifasiga o'tish va qidiruvga fokus; F9 - sotish; Esc - oynani yopish.
+// Hech qaysi katak tanlanmagan holda ham, agar Sotish sahifasida biror narsa
+// yozila boshlasa (masalan, fokus boshqa joyda bo'lsa-da USB skaner kod yuborsa),
+// bu avtomatik qidiruv katagiga tushadi.
+document.addEventListener('keydown', e => {
+    if(!currentUser) return;
+    const modalOpen = !document.getElementById('modalOverlay').classList.contains('hidden');
+    if(e.key === 'Escape' && modalOpen) { closeModal(); return; }
+    if(e.key === 'F2') { e.preventDefault(); if(modalOpen) closeModal(); navTo('pos'); document.getElementById('posSearch').focus(); return; }
+    if(!document.getElementById('page-pos').classList.contains('active')) return;
+    if(e.key === 'F9') { e.preventDefault(); if(!modalOpen && !e.repeat) checkout(); return; }
+    if(e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey && !modalOpen
+        && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+        document.getElementById('posSearch').focus();
+    }
+});
+
 // ==================== BACKUP / RESTORE ====================
 function exportBackup() {
     if(!requireAdmin()) return;
@@ -1155,6 +1173,20 @@ function filterPosProducts() {
     }).join('') + extraNote;
 }
 
+// Qidiruv katagida Enter bosilganda (yoki USB shtrix-kod skaner "Enter" yuborganda):
+// aniq shtrix-kod mos kelsa - to'g'ridan-to'g'ri savatga tushadi.
+function posSearchKey(e) {
+    if(e.key !== 'Enter') return;
+    const el = e.target, code = el.value.trim();
+    if(!code) return;
+    const exact = db.products.find(p => p.barcode && p.barcode.toLowerCase() === code.toLowerCase());
+    const shown = document.querySelectorAll('#posProducts .product-card');
+    if(exact) addToCart(exact.id);
+    else if(shown.length === 1) shown[0].click();
+    else { showToast(shown.length ? 'Bir nechta mahsulot topildi, keraklisini bosing' : 'Topilmadi: ' + code, 'error'); el.select(); return; }
+    el.value = '';
+    filterPosProducts();
+}
 function addToCart(pid) {
     const p = db.products.find(x=>x.id===pid);
     if(!p || p.stock < 1) { showToast('Mahsulot qolmagan!', 'error'); return; }
