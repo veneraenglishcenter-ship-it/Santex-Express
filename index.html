@@ -202,7 +202,7 @@
                             <div><p class="text-slate-500 text-sm font-medium">Jami mahsulotlar</p><h3 class="text-2xl font-bold text-slate-800 mt-1" id="dashTotalProducts">0</h3></div>
                             <div class="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600"><i class="fas fa-box"></i></div>
                         </div>
-                        <p class="text-xs text-red-500 mt-2 font-medium" id="dashLowStock">0 ta kam qoldi</p>
+                        <p onclick="goToLowStock()" class="text-xs text-red-500 mt-2 font-medium cursor-pointer hover:underline" id="dashLowStock" title="Kam qolgan mahsulotlarni ko'rish">0 ta kam qoldi</p>
                     </div>
                     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 card-hover">
                         <div class="flex justify-between items-start">
@@ -239,7 +239,10 @@
                         </div>
                     </div>
                     <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-                        <h3 class="font-bold text-slate-800 mb-4">Kam qolgan mahsulotlar</h3>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800">Kam qolgan mahsulotlar</h3>
+                            <button onclick="goToLowStock()" class="text-xs text-cyan-600 hover:text-cyan-800 font-medium whitespace-nowrap">Hammasini ko'rish <i class="fas fa-arrow-right ml-0.5"></i></button>
+                        </div>
                         <div id="lowStockList" class="space-y-3"></div>
                     </div>
                 </div>
@@ -338,7 +341,7 @@
                         <p class="text-slate-400 text-xs sm:text-sm mb-1">Mahsulot / dona</p>
                         <p id="invStatCount" class="text-lg sm:text-2xl font-bold text-blue-700 truncate">0 / 0</p>
                     </div>
-                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                    <div id="invLowStockCard" onclick="toggleLowStockFilter()" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 cursor-pointer hover:border-red-300 transition" title="Faqat kam qolgan mahsulotlarni ko'rsatish">
                         <p class="text-slate-400 text-xs sm:text-sm mb-1">Kam qolgan</p>
                         <p id="invStatLow" class="text-lg sm:text-2xl font-bold text-red-600 truncate">0</p>
                     </div>
@@ -354,6 +357,10 @@
                     </div>
                 </div>
                 <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div id="invLowStockChip" class="hidden items-center gap-2 px-4 pt-3 text-sm text-red-600 font-medium">
+                        <i class="fas fa-triangle-exclamation"></i> Faqat kam qolgan mahsulotlar ko'rsatilmoqda
+                        <button onclick="toggleLowStockFilter()" class="text-slate-400 hover:text-slate-600 ml-1"><i class="fas fa-times"></i> Bekor qilish</button>
+                    </div>
                     <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
                         <div class="relative flex-1">
                             <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
@@ -726,6 +733,7 @@ window.addEventListener('beforeunload', e => {
 let cart = [];
 let currentPayment = 'cash';
 let currentUser = null;
+let invLowStockOnly = false;
 
 function normalizeDB(loaded) {
     if (loaded.employees) {
@@ -1250,7 +1258,7 @@ function renderDashboard() {
     else badge.classList.add('hidden');
 
     document.getElementById('lowStockList').innerHTML = lowStock.slice(0,5).map(p=>`
-        <div class="flex justify-between items-center p-3 bg-red-50 rounded-xl low-stock">
+        <div onclick="openProductModal(${p.id})" class="flex justify-between items-center p-3 bg-red-50 rounded-xl low-stock cursor-pointer hover:bg-red-100 transition" title="Tahrirlash / kirim qilish">
             <div><p class="font-medium text-slate-800 text-sm">${escapeHtml(uiText(p.name))}</p><p class="text-xs text-slate-500">${escapeHtml(uiText(p.category))}</p></div>
             <span class="text-red-600 font-bold text-sm">${p.stock} ${escapeHtml(unitOf(p))}</span>
         </div>
@@ -1837,6 +1845,14 @@ function processReturn(orderId) {
 }
 
 // ==================== INVENTORY ====================
+function toggleLowStockFilter() {
+    invLowStockOnly = !invLowStockOnly;
+    renderInventory();
+}
+function goToLowStock() {
+    invLowStockOnly = true;
+    navTo('inventory');
+}
 function renderInventory() {
     const search = searchKey(document.getElementById('invSearch').value);
     const cat = document.getElementById('invCategory').value;
@@ -1846,8 +1862,13 @@ function renderInventory() {
     const words = search.split(/\s+/);
     const filtered = db.products.filter(p => {
         const name = searchKey(p.name);
-        return (words.every(w => fuzzyIncludes(name, w)) || p.barcode.toLowerCase().includes(search)) && (!cat || p.category===cat);
+        return (words.every(w => fuzzyIncludes(name, w)) || p.barcode.toLowerCase().includes(search)) && (!cat || p.category===cat) && (!invLowStockOnly || p.stock<=p.minStock);
     });
+
+    const chip = document.getElementById('invLowStockChip');
+    if(chip) chip.classList.toggle('hidden', !invLowStockOnly);
+    const lowCard = document.getElementById('invLowStockCard');
+    if(lowCard) { lowCard.classList.toggle('ring-2', invLowStockOnly); lowCard.classList.toggle('ring-red-400', invLowStockOnly); }
 
     // Umumiy statistika (butun ombor bo'yicha, filtrsiz)
     const saleValue = db.products.reduce((s,p)=>s+(p.price*p.stock),0);
