@@ -147,6 +147,10 @@
         <div class="px-4 pb-2">
             <div id="syncStatus" class="text-[11px] text-slate-500 flex items-center gap-1.5 px-2 py-1"></div>
         </div>
+        <div class="px-4 pb-2 flex gap-1.5" title="Mahsulot/mijoz nomlarini qaysi alifboda ko'rsatish (faqat shu qurilmada)">
+            <button onclick="setUiScript('lat')" data-script="lat" class="script-toggle-btn flex-1 text-xs py-1.5 rounded-lg transition text-slate-400 hover:text-white">Lotin</button>
+            <button onclick="setUiScript('cyr')" data-script="cyr" class="script-toggle-btn flex-1 text-xs py-1.5 rounded-lg transition text-slate-400 hover:text-white">Кирилл</button>
+        </div>
         <div class="p-4 border-t border-slate-800">
             <div class="flex items-center gap-3 px-4 py-2">
                 <div id="sidebarUserAvatar" class="w-8 h-8 rounded-full bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-sm font-bold">?</div>
@@ -830,6 +834,83 @@ function escapeHtml(str) {
     if (str === null || str === undefined) return '';
     return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 }
+
+// ==================== LOTIN <-> KIRILL ====================
+// Nomlarni qaysi alifboda yozilgan bo'lsa ham qidirish va ko'rsatishda
+// bir xillikka keltirish uchun. Ma'lumot bazasida matn qanday kiritilgan
+// bo'lsa, shunday saqlanadi - bu yerda faqat QIDIRISH va EKRANDA KO'RSATISH
+// vaqtida o'girib ko'rsatiladi.
+const CYR2LAT = {
+    'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'j','з':'z','и':'i','й':'y',
+    'к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f',
+    'х':'x','ц':'ts','ч':'ch','ш':'sh','щ':'sh','ъ':"'",'ы':'i','ь':'','э':'e','ю':'yu','я':'ya',
+    'ў':"o'",'қ':'q','ғ':"g'",'ҳ':'h'
+};
+const LAT2CYR_MULTI = [["sh",'ш'],["ch",'ч'],["yo",'ё'],["yu",'ю'],["ya",'я'],["o'",'ў'],["g'",'ғ'],["ts",'ц']];
+const LAT2CYR_SINGLE = {
+    a:'а',b:'б',d:'д',e:'е',f:'ф',g:'г',h:'ҳ',i:'и',j:'ж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',
+    q:'қ',r:'р',s:'с',t:'т',u:'у',v:'в',x:'х',y:'й',z:'з',c:'с'
+};
+const APOSTROPHES = /[\u2018\u2019\u02BB\u02BC]/g;
+function isCyr(s) { return /[\u0400-\u04FF]/.test(s); }
+function toLatin(s) {
+    s = String(s||'');
+    if (!isCyr(s)) return s;
+    return s.replace(/./g, ch => {
+        const lower = ch.toLowerCase();
+        const mapped = CYR2LAT[lower];
+        if (mapped === undefined) return ch;
+        return (ch !== lower && mapped) ? mapped.charAt(0).toUpperCase() + mapped.slice(1) : mapped;
+    });
+}
+function toCyrillic(s) {
+    s = String(s||'').replace(APOSTROPHES, "'");
+    if (isCyr(s)) return s;
+    const lower = s.toLowerCase();
+    let out = '', i = 0;
+    while (i < s.length) {
+        let hit = null;
+        for (const [lat, cyr] of LAT2CYR_MULTI) {
+            if (lower.startsWith(lat, i)) { hit = [lat, cyr]; break; }
+        }
+        if (hit) {
+            const orig = s.slice(i, i + hit[0].length);
+            if (orig === orig.toUpperCase() && orig !== orig.toLowerCase()) out += hit[1].toUpperCase();
+            else if (orig.charAt(0) !== orig.charAt(0).toLowerCase()) out += hit[1].charAt(0).toUpperCase() + hit[1].slice(1);
+            else out += hit[1];
+            i += hit[0].length;
+            continue;
+        }
+        const ch = s[i], chLower = lower[i], cyrCh = LAT2CYR_SINGLE[chLower];
+        out += cyrCh === undefined ? ch : ((ch !== chLower) ? cyrCh.toUpperCase() : cyrCh);
+        i++;
+    }
+    return out;
+}
+// Interfeysda qaysi alifboda ko'rsatish kerakligi (qurilma/brauzer darajasida saqlanadi)
+function getUiScript() {
+    try { return localStorage.getItem('santex_script') === 'cyr' ? 'cyr' : 'lat'; } catch(e) { return 'lat'; }
+}
+function setUiScript(s) {
+    try { localStorage.setItem('santex_script', s); } catch(e) {}
+    document.querySelectorAll('.script-toggle-btn').forEach(b => {
+        b.classList.toggle('bg-cyan-600', b.dataset.script === s);
+        b.classList.toggle('text-white', b.dataset.script === s);
+        b.classList.toggle('text-slate-400', b.dataset.script !== s);
+    });
+    refreshCurrentPage();
+}
+// Ekranda ko'rsatish uchun: foydalanuvchi tanlagan alifboga o'giradi.
+function uiText(s) {
+    if (s === null || s === undefined || s === '') return s;
+    return getUiScript() === 'cyr' ? toCyrillic(s) : toLatin(s);
+}
+// Qidiruv uchun: ikkala alifbodagi matnni ham bitta (lotincha, tutuq
+// belgisisiz) shaklga keltiradi - shunda qaysi alifboda yozilgan/qidirilgan
+// bo'lsa ham mos keladi.
+function searchKey(s) {
+    return toLatin(String(s||'')).toLowerCase().replace(/['\u2018\u2019\u02BB\u02BC]/g, '');
+}
 function showToast(msg, type='success') {
     const colors = { success:'bg-green-500', error:'bg-red-500', info:'bg-blue-500' };
     const el = document.createElement('div');
@@ -902,6 +983,12 @@ async function enterApp(user) {
     document.getElementById('sidebarUserAvatar').textContent = (user.name||'?').trim().charAt(0).toUpperCase();
     document.getElementById('sidebarUserRole').textContent = user.role === 'admin' ? 'Administrator' : 'Kassir';
     applyRoleUI();
+    document.querySelectorAll('.script-toggle-btn').forEach(b => {
+        const on = b.dataset.script === getUiScript();
+        b.classList.toggle('bg-cyan-600', on);
+        b.classList.toggle('text-white', on);
+        b.classList.toggle('text-slate-400', !on);
+    });
     setSyncStatus('synced');
     navTo(user.role === 'admin' ? 'dashboard' : 'pos');
     showToast('Xush kelibsiz, ' + user.name + '!');
@@ -1165,12 +1252,13 @@ function initPOS() {
 }
 
 function filterPosProducts() {
-    const search = document.getElementById('posSearch').value.trim().toLowerCase();
+    const rawSearch = document.getElementById('posSearch').value.trim();
+    const search = searchKey(rawSearch);
     const words = search.split(/\s+/);
     const cat = document.getElementById('posCategory').value;
     const filtered = db.products.filter(p => {
-        const name = p.name.toLowerCase();
-        const matchSearch = words.every(w => name.includes(w)) || p.barcode.toLowerCase().includes(search);
+        const name = searchKey(p.name);
+        const matchSearch = words.every(w => name.includes(w)) || p.barcode.toLowerCase().includes(rawSearch.toLowerCase());
         const matchCat = !cat || p.category === cat;
         return matchSearch && matchCat;
     });
@@ -1190,10 +1278,10 @@ function filterPosProducts() {
         <div onclick="addToCart(${p.id})" class="product-card bg-white rounded-2xl shadow-sm border ${low?'border-red-200':'border-slate-100'} overflow-hidden flex flex-col select-none h-[168px]">
             <div class="w-full h-[64px] flex-shrink-0 ${low?'bg-red-50':'bg-gradient-to-br from-cyan-50 to-blue-50'} flex items-center justify-center px-2.5 py-1.5 text-center relative">
                 ${low?'<span class="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-full leading-none whitespace-nowrap">Kam</span>':''}
-                <span class="font-bold text-slate-800 text-[13px] leading-snug line-clamp-2 ${low?'pr-8':''}" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+                <span class="font-bold text-slate-800 text-[13px] leading-snug line-clamp-2 ${low?'pr-8':''}" title="${escapeHtml(uiText(p.name))}">${escapeHtml(uiText(p.name))}</span>
             </div>
             <div class="p-2.5 pt-2 border-t border-slate-100 flex-1 min-h-0 flex flex-col justify-between">
-                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(p.category)}</p>
+                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(uiText(p.category))}</p>
                 <div>
                     <div class="font-bold text-cyan-700 text-[15px] leading-tight whitespace-nowrap">${formatMoney(p.price)}</div>
                     <div class="text-[11px] mt-0.5 whitespace-nowrap ${low?'text-red-500 font-semibold':'text-slate-400'}">${p.stock} ${escapeHtml(unitOf(p))}</div>
@@ -1363,7 +1451,7 @@ function renderCart() {
     container.innerHTML = cart.map((c,i)=>`
         <div class="cart-item flex justify-between items-center p-3 bg-slate-50 rounded-xl gap-2">
             <div class="flex-1 min-w-0">
-                <p class="font-medium text-slate-800 text-sm truncate">${escapeHtml(c.name)}</p>
+                <p class="font-medium text-slate-800 text-sm truncate">${escapeHtml(uiText(c.name))}</p>
                 <p class="text-xs text-slate-500 mt-0.5">${formatMoney(c.price)} x ${c.qty} ${escapeHtml(c.unit)} = <b>${formatMoney(c.price*c.qty)}</b></p>
             </div>
             <div class="flex items-center gap-1.5 flex-shrink-0">
@@ -1498,11 +1586,11 @@ function buildReceiptHTML(order) {
         <div style="font-size:11px;">Chek: #${order.id.toString().slice(-6)}</div>
         <div style="font-size:11px;">Sana: ${dayKey(d)} ${hm(d)}</div>
         ${order.userName ? `<div style="font-size:11px;">Sotuvchi: ${escapeHtml(order.userName)}</div>` : ''}
-        ${cust ? `<div style="font-size:11px;">Mijoz: ${escapeHtml(cust.name)}</div>` : ''}
+        ${cust ? `<div style="font-size:11px;">Mijoz: ${escapeHtml(uiText(cust.name))}</div>` : ''}
         <div style="border-top:1px dashed #999; margin:6px 0;"></div>
         <table style="width:100%; font-size:11px; border-collapse:collapse;">
             ${order.items.map(i=>`
-                <tr><td colspan="2" style="padding-top:4px;">${escapeHtml(i.name)}</td></tr>
+                <tr><td colspan="2" style="padding-top:4px;">${escapeHtml(uiText(i.name))}</td></tr>
                 <tr>
                     <td>${i.qty} ${escapeHtml(i.unit||'dona')} x ${formatMoney(i.price)}</td>
                     <td style="text-align:right; font-weight:bold;">${formatMoney(i.qty*i.price)}</td>
@@ -1573,12 +1661,12 @@ function renderReturnSearchStep() {
 function renderReturnSearchResults() {
     const el = document.getElementById('returnSearchResults');
     if(!el) return;
-    const q = (document.getElementById('returnSearch').value || '').trim().toLowerCase();
+    const q = searchKey((document.getElementById('returnSearch').value || '').trim());
     let orders = [...db.orders].sort((a,b)=>b.id-a.id);
     if(q) {
         orders = orders.filter(o => {
             const c = db.customers.find(x=>x.id==o.customerId);
-            return o.id.toString().includes(q) || (c && (c.name.toLowerCase().includes(q) || c.phone.includes(q)));
+            return o.id.toString().includes(q) || (c && (searchKey(c.name).includes(q) || c.phone.includes(q)));
         });
     }
     orders = orders.slice(0, 30);
@@ -1689,13 +1777,13 @@ function processReturn(orderId) {
 
 // ==================== INVENTORY ====================
 function renderInventory() {
-    const search = document.getElementById('invSearch').value.toLowerCase();
+    const search = searchKey(document.getElementById('invSearch').value);
     const cat = document.getElementById('invCategory').value;
-    document.getElementById('invCategory').innerHTML = '<option value="">Barcha kategoriyalar</option>' + db.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    document.getElementById('invCategory').innerHTML = '<option value="">Barcha kategoriyalar</option>' + db.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(uiText(c))}</option>`).join('');
     if(cat) document.getElementById('invCategory').value = cat;
 
     const filtered = db.products.filter(p => {
-        return (p.name.toLowerCase().includes(search) || p.barcode.toLowerCase().includes(search)) && (!cat || p.category===cat);
+        return (searchKey(p.name).includes(search) || p.barcode.toLowerCase().includes(search)) && (!cat || p.category===cat);
     });
 
     // Umumiy statistika (butun ombor bo'yicha, filtrsiz)
@@ -1715,8 +1803,8 @@ function renderInventory() {
     document.getElementById('inventoryTable').innerHTML = filtered.map((p,i)=>`
         <tr class="${p.stock<=p.minStock?'bg-red-50':''}">
             <td class="py-3 px-4">${i+1}</td>
-            <td class="py-3 px-4 font-medium">${escapeHtml(p.name)}</td>
-            <td class="py-3 px-4"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-lg">${escapeHtml(p.category)}</span></td>
+            <td class="py-3 px-4 font-medium">${escapeHtml(uiText(p.name))}</td>
+            <td class="py-3 px-4"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-lg">${escapeHtml(uiText(p.category))}</span></td>
             <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(p.barcode)}</td>
             <td class="py-3 px-4 text-right font-medium">${formatMoney(p.price)}</td>
             <td class="py-3 px-4 text-right text-slate-500">${formatMoney(p.cost)}</td>
@@ -2195,8 +2283,8 @@ async function importInventoryCSV(event) {
 
 // ==================== CRM ====================
 function renderCRM() {
-    const search = document.getElementById('crmSearch').value.toLowerCase();
-    const filtered = db.customers.filter(c=>c.name.toLowerCase().includes(search)||c.phone.includes(search));
+    const search = searchKey(document.getElementById('crmSearch').value);
+    const filtered = db.customers.filter(c=>searchKey(c.name).includes(search)||c.phone.includes(search));
     
     const today = dayKey(new Date());
     document.getElementById('crmTable').innerHTML = filtered.map((c,n)=>{
@@ -2205,7 +2293,7 @@ function renderCRM() {
         return `
         <tr class="hover:bg-slate-50 ${overdue?'bg-red-50':''}">
             <td class="py-3 px-4">${n+1}</td>
-            <td class="py-3 px-4 font-medium">${escapeHtml(c.name)}</td>
+            <td class="py-3 px-4 font-medium">${escapeHtml(uiText(c.name))}</td>
             <td class="py-3 px-4 text-slate-500">${escapeHtml(c.phone)}</td>
             <td class="py-3 px-4 text-slate-500 text-xs">${escapeHtml(c.address)}</td>
             <td class="py-3 px-4 text-right ${c.debt>0?'text-red-600 font-bold':'text-slate-600'}">
