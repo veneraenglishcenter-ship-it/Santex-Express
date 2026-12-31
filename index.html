@@ -266,7 +266,7 @@
                             </button>
                         </div>
                         <div id="posResultCount" class="text-xs text-slate-400 mb-2 flex-shrink-0"></div>
-                        <div id="posProducts" class="grid gap-2.5 sm:gap-3 overflow-y-auto flex-1 min-h-0 content-start auto-rows-max pb-4" style="grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));"></div>
+                        <div id="posProducts" class="flex flex-col gap-2 sm:gap-2.5 overflow-y-auto flex-1 min-h-0 pb-4"></div>
                     </div>
                     <div class="w-full lg:w-[25rem] xl:w-[28rem] bg-white rounded-2xl shadow-sm border border-slate-100 flex flex-col min-h-0 basis-0 flex-[3] lg:flex-none lg:h-full">
                         <div class="p-3 sm:p-4 border-b border-slate-100 flex justify-between items-center flex-shrink-0">
@@ -1396,7 +1396,7 @@ function filterPosProducts() {
     if(countEl) countEl.textContent = filtered.length > 120 ? `${filtered.length} ta mahsulot, birinchi 120 tasi ko'rsatildi. Qidiruvdan foydalaning.` : (filtered.length ? `${filtered.length} ta mahsulot` : '');
     if(filtered.length === 0) {
         document.getElementById('posProducts').innerHTML = `
-            <div class="col-span-full flex flex-col items-center justify-center text-center text-slate-400 py-16">
+            <div class="flex flex-col items-center justify-center text-center text-slate-400 py-16">
                 <i class="fas fa-box-open text-3xl mb-2 opacity-40"></i>
                 <span>Mahsulot topilmadi</span>
             </div>`;
@@ -1405,18 +1405,12 @@ function filterPosProducts() {
     document.getElementById('posProducts').innerHTML = filtered.slice(0,120).map(p => {
         const low = p.stock <= p.minStock;
         return `
-        <div onclick="addToCart(${p.id})" class="product-card bg-white rounded-2xl shadow-sm border ${low?'border-red-200':'border-slate-100'} overflow-hidden flex flex-col select-none h-[168px]">
-            <div class="w-full h-[64px] flex-shrink-0 ${low?'bg-red-50':'bg-gradient-to-br from-cyan-50 to-blue-50'} flex items-center justify-center px-2.5 py-1.5 text-center relative">
-                ${low?'<span class="absolute top-1.5 right-1.5 bg-red-500 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-full leading-none whitespace-nowrap">Kam</span>':''}
-                <span class="font-bold text-slate-800 text-[13px] leading-snug line-clamp-2 ${low?'pr-8':''}" title="${escapeHtml(uiText(p.name))}">${escapeHtml(uiText(p.name))}</span>
+        <div onclick="addToCart(${p.id})" class="product-card flex items-center justify-between gap-3 bg-white rounded-xl shadow-sm border ${low?'border-red-200 bg-red-50':'border-slate-100'} px-3 sm:px-4 py-2.5 sm:py-3 cursor-pointer hover:border-cyan-300 hover:shadow-md transition select-none">
+            <div class="min-w-0 flex-1">
+                <p class="font-bold text-slate-800 text-sm sm:text-base leading-snug break-words">${escapeHtml(uiText(p.name))}${low?' <span class="align-middle bg-red-500 text-white text-[9px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap">Kam</span>':''}</p>
+                <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(uiText(p.category))} · <span class="${low?'text-red-500 font-semibold':''}">${p.stock} ${escapeHtml(unitOf(p))}</span></p>
             </div>
-            <div class="p-2.5 pt-2 border-t border-slate-100 flex-1 min-h-0 flex flex-col justify-between">
-                <p class="text-[11px] text-slate-400 truncate">${escapeHtml(uiText(p.category))}</p>
-                <div>
-                    <div class="font-bold text-cyan-700 text-[15px] leading-tight whitespace-nowrap">${formatMoney(p.price)}</div>
-                    <div class="text-[11px] mt-0.5 whitespace-nowrap ${low?'text-red-500 font-semibold':'text-slate-400'}">${p.stock} ${escapeHtml(unitOf(p))}</div>
-                </div>
-            </div>
+            <div class="font-bold text-cyan-700 text-base sm:text-lg whitespace-nowrap flex-shrink-0">${formatMoney(p.price)}</div>
         </div>`;
     }).join('');
 }
