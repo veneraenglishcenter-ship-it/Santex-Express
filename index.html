@@ -128,9 +128,6 @@
                 <i class="fas fa-boxes w-5 text-center group-hover:text-cyan-400"></i><span>Omborxona</span>
                 <span id="lowStockBadge" class="ml-auto bg-red-500 text-white text-xs px-2 py-0.5 rounded-full hidden">0</span>
             </button>
-            <button onclick="navTo('audit')" class="nav-btn admin-only w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition hover:bg-slate-800 text-slate-300 hover:text-white group" data-page="audit">
-                <i class="fas fa-clipboard-check w-5 text-center group-hover:text-cyan-400"></i><span>Inventarizatsiya</span>
-            </button>
             <button onclick="navTo('crm')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition hover:bg-slate-800 text-slate-300 hover:text-white group" data-page="crm">
                 <i class="fas fa-users w-5 text-center group-hover:text-cyan-400"></i><span>Mijozlar (CRM)</span>
             </button>
@@ -320,6 +317,9 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
                     <h1 class="text-2xl font-bold text-slate-800">Omborxona</h1>
                     <div class="flex flex-wrap gap-2">
+                        <button onclick="navTo('audit')" class="admin-only px-4 py-2.5 border border-slate-200 rounded-xl font-medium hover:bg-slate-50 text-slate-600 flex items-center gap-2 text-sm">
+                            <i class="fas fa-clipboard-check"></i> Inventarizatsiya
+                        </button>
                         <button onclick="openCategoryManagerModal()" class="admin-only px-4 py-2.5 border border-slate-200 rounded-xl font-medium hover:bg-slate-50 text-slate-600 flex items-center gap-2 text-sm">
                             <i class="fas fa-tags"></i> Kategoriyalar
                         </button>
@@ -391,15 +391,13 @@
             <div id="page-audit" class="page">
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
                     <div>
+                        <button onclick="navTo('inventory')" class="text-cyan-600 text-sm mb-1 hover:text-cyan-800"><i class="fas fa-arrow-left mr-1"></i> Omborxonaga qaytish</button>
                         <h1 class="text-2xl font-bold text-slate-800">Inventarizatsiya</h1>
-                        <p class="text-sm text-slate-500 mt-1">Omborni qo'lda sanab, "Sanaldi" ustuniga haqiqiy miqdorni kiriting - tizim avtomatik hech narsani o'zgartirmaydi, faqat farqni ko'rsatadi.</p>
+                        <p class="text-sm text-slate-500 mt-1">Omborni qo'lda sanab, "Sanaldi" ustuniga haqiqiy miqdorni kiriting. Bu faqat farqni ko'rsatadi va natijani yuklab olish uchun - ombordagi qoldiqni o'zgartirmaydi, buni o'zingiz qo'lda tuzatasiz.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="exportAuditXlsx()" class="px-4 py-2.5 border border-slate-200 rounded-xl font-medium hover:bg-slate-50 text-slate-600 flex items-center gap-2 text-sm whitespace-nowrap">
                             <i class="fas fa-download"></i> Natijani Excel'ga yuklab olish
-                        </button>
-                        <button onclick="applyAuditCounts()" class="bg-orange-500 text-white px-4 py-2.5 rounded-xl font-medium hover:bg-orange-600 flex items-center gap-2 text-sm whitespace-nowrap">
-                            <i class="fas fa-check"></i> Tasdiqlash va omborni yangilash
                         </button>
                         <button onclick="resetAuditCounts()" class="px-4 py-2.5 border border-slate-200 rounded-xl font-medium hover:bg-red-50 text-red-500 flex items-center gap-2 text-sm whitespace-nowrap">
                             <i class="fas fa-rotate-left"></i> Tozalash
@@ -2513,36 +2511,26 @@ function renderAudit() {
 function exportAuditXlsx() {
     if(!requireAdmin()) return;
     const all = auditRows();
-    const rows = [['Nomi','Kategoriya','Tizimda','Sanaldi','Farq','Farq qiymati (tannarxda)']];
+    const checked = all.filter(r => r.counted !== null);
+    const shortageRows = checked.filter(r => r.diff < 0);
+    const surplusRows = checked.filter(r => r.diff > 0);
+    const shortageQty = shortageRows.reduce((s,r)=>s - r.diff, 0);
+    const surplusQty = surplusRows.reduce((s,r)=>s + r.diff, 0);
+    const shortageValue = shortageRows.reduce((s,r)=>s - r.diff*r.p.cost, 0);
+    const surplusValue = surplusRows.reduce((s,r)=>s + r.diff*r.p.cost, 0);
+    const rows = [
+        ['Inventarizatsiya natijasi', dayKey(new Date())],
+        ['Tekshirildi', `${checked.length} / ${db.products.length}`],
+        ['Mos keladi', checked.length - shortageRows.length - surplusRows.length],
+        ['Jami kamomad', `${roundQty(shortageQty)} dona`, `${roundQty(shortageValue)} so'm`],
+        ['Jami ortiqcha', `${roundQty(surplusQty)} dona`, `${roundQty(surplusValue)} so'm`],
+        [],
+        ['Nomi','Kategoriya','Tizimda','Sanaldi','Farq','Farq qiymati (tannarxda)']
+    ];
     all.forEach(r => {
         rows.push([r.p.name, r.p.category, r.p.stock, r.counted===null?'':r.counted, r.diff===null?'':r.diff, r.diff===null?'':roundQty(r.diff*r.p.cost)]);
     });
     downloadXlsx(rows, 'Inventarizatsiya', 'santex-inventarizatsiya-' + dayKey(new Date()) + '.xlsx');
-}
-function applyAuditCounts() {
-    if(!requireAdmin()) return;
-    const entries = Object.entries(auditCounts).filter(([id,v]) => v !== null && v !== undefined);
-    if(!entries.length) { showToast('Hali hech qanday mahsulot sanalmagan!', 'error'); return; }
-    const changed = entries.filter(([id,v]) => {
-        const p = db.products.find(x=>x.id==id);
-        return p && roundQty(v - p.stock) !== 0;
-    });
-    if(!changed.length) { showToast('Farq topilmadi, omborda o\'zgartiriladigan narsa yo\'q.', 'info'); return; }
-    if(!confirm(`DIQQAT: ${changed.length} ta mahsulotning tizimdagi qoldig'i SIZ KIRITGAN sanalgan miqdorga o'zgartiriladi. Bu ortga qaytarib bo'lmaydi. Sanoqni to'liq va to'g'ri tekshirgan bo'lsangizgina davom eting. Davom etasizmi?`)) return;
-    const details = [];
-    changed.forEach(([id,v]) => {
-        const p = db.products.find(x=>x.id==id);
-        if(!p) return;
-        const diff = roundQty(v - p.stock);
-        details.push(`${p.name}: ${p.stock} -> ${v} (${diff>0?'+':''}${diff})`);
-        p.stock = v;
-    });
-    logAudit('Inventarizatsiya tasdiqlandi', details.join('; '));
-    saveDB();
-    auditCounts = {};
-    saveAuditCounts();
-    renderAudit();
-    showToast(`${changed.length} ta mahsulotning qoldig'i yangilandi!`);
 }
 
 // ==================== CRM ====================
