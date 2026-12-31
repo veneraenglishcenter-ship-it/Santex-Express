@@ -128,6 +128,9 @@
                 <i class="fas fa-boxes w-5 text-center group-hover:text-cyan-400"></i><span>Omborxona</span>
                 <span id="lowStockBadge" class="ml-auto bg-red-500 text-white text-xs px-2 py-0.5 rounded-full hidden">0</span>
             </button>
+            <button onclick="navTo('audit')" class="nav-btn admin-only w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition hover:bg-slate-800 text-slate-300 hover:text-white group" data-page="audit">
+                <i class="fas fa-clipboard-check w-5 text-center group-hover:text-cyan-400"></i><span>Inventarizatsiya</span>
+            </button>
             <button onclick="navTo('crm')" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition hover:bg-slate-800 text-slate-300 hover:text-white group" data-page="crm">
                 <i class="fas fa-users w-5 text-center group-hover:text-cyan-400"></i><span>Mijozlar (CRM)</span>
             </button>
@@ -379,6 +382,65 @@
                                 <tr><th class="text-left py-3 px-4 font-medium">#</th><th class="text-left py-3 px-4 font-medium">Nomi</th><th class="text-left py-3 px-4 font-medium">Kategoriya</th><th class="text-left py-3 px-4 font-medium">Shtrix-kod</th><th class="text-right py-3 px-4 font-medium">Narxi</th><th class="text-right py-3 px-4 font-medium">Sotib olish</th><th class="text-right py-3 px-4 font-medium">Qoldiq</th><th class="text-center py-3 px-4 font-medium">Amallar</th></tr>
                             </thead>
                             <tbody id="inventoryTable" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- INVENTARIZATSIYA -->
+            <div id="page-audit" class="page">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-800">Inventarizatsiya</h1>
+                        <p class="text-sm text-slate-500 mt-1">Omborni qo'lda sanab, "Sanaldi" ustuniga haqiqiy miqdorni kiriting - tizim avtomatik hech narsani o'zgartirmaydi, faqat farqni ko'rsatadi.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="exportAuditXlsx()" class="px-4 py-2.5 border border-slate-200 rounded-xl font-medium hover:bg-slate-50 text-slate-600 flex items-center gap-2 text-sm whitespace-nowrap">
+                            <i class="fas fa-download"></i> Natijani Excel'ga yuklab olish
+                        </button>
+                        <button onclick="applyAuditCounts()" class="bg-orange-500 text-white px-4 py-2.5 rounded-xl font-medium hover:bg-orange-600 flex items-center gap-2 text-sm whitespace-nowrap">
+                            <i class="fas fa-check"></i> Tasdiqlash va omborni yangilash
+                        </button>
+                        <button onclick="resetAuditCounts()" class="px-4 py-2.5 border border-slate-200 rounded-xl font-medium hover:bg-red-50 text-red-500 flex items-center gap-2 text-sm whitespace-nowrap">
+                            <i class="fas fa-rotate-left"></i> Tozalash
+                        </button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs sm:text-sm mb-1">Tekshirildi</p>
+                        <p id="auditStatChecked" class="text-lg sm:text-2xl font-bold text-blue-700 truncate">0 / 0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs sm:text-sm mb-1">Mos keladi</p>
+                        <p id="auditStatMatch" class="text-lg sm:text-2xl font-bold text-green-600 truncate">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs sm:text-sm mb-1">Kamomad</p>
+                        <p id="auditStatShortage" class="text-lg sm:text-2xl font-bold text-red-600 truncate">0 dona / 0 so'm</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+                        <p class="text-slate-400 text-xs sm:text-sm mb-1">Ortiqcha</p>
+                        <p id="auditStatSurplus" class="text-lg sm:text-2xl font-bold text-emerald-600 truncate">0 dona / 0 so'm</p>
+                    </div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3">
+                        <div class="relative flex-1">
+                            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                            <input type="text" id="auditSearch" oninput="renderAudit()" placeholder="Qidirish..." class="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
+                        </div>
+                        <select id="auditCategory" onchange="renderAudit()" class="px-4 py-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none bg-white"><option value="">Barcha kategoriyalar</option></select>
+                        <label class="flex items-center gap-2 px-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-600 cursor-pointer whitespace-nowrap">
+                            <input type="checkbox" id="auditOnlyDiff" onchange="renderAudit()"> Faqat farqi borlar
+                        </label>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm">
+                            <thead class="bg-slate-50 text-slate-500">
+                                <tr><th class="text-left py-3 px-4 font-medium">#</th><th class="text-left py-3 px-4 font-medium">Nomi</th><th class="text-left py-3 px-4 font-medium">Kategoriya</th><th class="text-right py-3 px-4 font-medium">Tizimda</th><th class="text-right py-3 px-4 font-medium">Sanaldi</th><th class="text-right py-3 px-4 font-medium">Farq</th></tr>
+                            </thead>
+                            <tbody id="auditTable" class="divide-y divide-slate-100"></tbody>
                         </table>
                     </div>
                 </div>
@@ -1202,7 +1264,7 @@ async function wipeData() {
 }
 
 // ==================== NAVIGATION ====================
-const ADMIN_ONLY_PAGES = ['dashboard', 'inventory', 'marketing', 'employees', 'reports'];
+const ADMIN_ONLY_PAGES = ['dashboard', 'inventory', 'audit', 'marketing', 'employees', 'reports'];
 function navTo(page) {
     if (currentUser && currentUser.role !== 'admin' && ADMIN_ONLY_PAGES.includes(page)) {
         showToast('Sizda bu bo\'limga ruxsat yo\'q', 'error');
@@ -1218,6 +1280,7 @@ function navTo(page) {
     if(page==='dashboard') renderDashboard();
     if(page==='pos') initPOS();
     if(page==='inventory') renderInventory();
+    if(page==='audit') renderAudit();
     if(page==='crm') renderCRM();
     if(page==='marketing') renderMarketing();
     if(page==='employees') renderEmployees();
@@ -2365,6 +2428,123 @@ async function importInventoryCSV(event) {
     showToast(`Yuklandi: ${list.length - added} ta yangilandi, ${added} ta qo'shildi!`);
 }
 
+// ==================== INVENTARIZATSIYA ====================
+// Sanalgan miqdorlar faqat shu qurilmada (localStorage'da) saqlanadi -
+// boshqa hech kimga sinxronlanmaydi va tizimdagi qoldiqni hech qachon
+// AVTOMATIK o'zgartirmaydi. Faqat "Tasdiqlash" tugmasi bosilsagina,
+// aniq tasdiqdan so'ng, kiritilgan qiymatlar omborga yoziladi.
+let auditCounts = {};
+try { auditCounts = JSON.parse(localStorage.getItem('santex_audit_counts') || '{}'); } catch(e) { auditCounts = {}; }
+function saveAuditCounts() {
+    try { localStorage.setItem('santex_audit_counts', JSON.stringify(auditCounts)); } catch(e) {}
+}
+function setAuditCount(id, val) {
+    val = String(val).trim();
+    if (val === '') delete auditCounts[id];
+    else auditCounts[id] = parseNum(val);
+    saveAuditCounts();
+    renderAudit();
+}
+function resetAuditCounts() {
+    if (!Object.keys(auditCounts).length) return;
+    if (!confirm("Barcha kiritilgan sanoq natijalari tozalanadi (ombordagi qoldiqlarga tegmaydi). Davom etasizmi?")) return;
+    auditCounts = {};
+    saveAuditCounts();
+    renderAudit();
+}
+function auditRows() {
+    return db.products.map(p => {
+        const counted = Object.prototype.hasOwnProperty.call(auditCounts, p.id) ? auditCounts[p.id] : null;
+        const diff = counted === null ? null : roundQty(counted - p.stock);
+        return { p, counted, diff };
+    });
+}
+function renderAudit() {
+    if (!requireAdmin()) return;
+    const search = searchKey(document.getElementById('auditSearch').value);
+    const cat = document.getElementById('auditCategory').value;
+    const onlyDiff = document.getElementById('auditOnlyDiff').checked;
+    document.getElementById('auditCategory').innerHTML = '<option value="">Barcha kategoriyalar</option>' + db.categories.map(c=>`<option value="${escapeHtml(c)}">${escapeHtml(uiText(c))}</option>`).join('');
+    if(cat) document.getElementById('auditCategory').value = cat;
+
+    const words = search.split(/\s+/);
+    const all = auditRows();
+    const filtered = all.filter(r => {
+        const name = searchKey(r.p.name);
+        const matchSearch = words.every(w => fuzzyIncludes(name, w)) || r.p.barcode.toLowerCase().includes(search);
+        const matchCat = !cat || r.p.category === cat;
+        const matchDiff = !onlyDiff || (r.diff !== null && r.diff !== 0);
+        return matchSearch && matchCat && matchDiff;
+    });
+
+    const checked = all.filter(r => r.counted !== null);
+    const shortageRows = checked.filter(r => r.diff < 0);
+    const surplusRows = checked.filter(r => r.diff > 0);
+    const shortageQty = shortageRows.reduce((s,r)=>s - r.diff, 0);
+    const surplusQty = surplusRows.reduce((s,r)=>s + r.diff, 0);
+    const shortageValue = shortageRows.reduce((s,r)=>s - r.diff*r.p.cost, 0);
+    const surplusValue = surplusRows.reduce((s,r)=>s + r.diff*r.p.cost, 0);
+    document.getElementById('auditStatChecked').textContent = `${checked.length} / ${db.products.length}`;
+    document.getElementById('auditStatMatch').textContent = checked.length - shortageRows.length - surplusRows.length;
+    document.getElementById('auditStatShortage').textContent = `${roundQty(shortageQty)} dona / ${formatMoney(shortageValue)}`;
+    document.getElementById('auditStatSurplus').textContent = `${roundQty(surplusQty)} dona / ${formatMoney(surplusValue)}`;
+
+    document.getElementById('auditTable').innerHTML = filtered.map((r,i) => {
+        const p = r.p;
+        let diffHtml = '<span class="text-slate-300">-</span>';
+        if (r.diff !== null) {
+            if (r.diff < 0) diffHtml = `<span class="text-red-600 font-bold">Kamomad: ${Math.abs(r.diff)} ${escapeHtml(unitOf(p))}</span>`;
+            else if (r.diff > 0) diffHtml = `<span class="text-emerald-600 font-bold">Ortiqcha: ${r.diff} ${escapeHtml(unitOf(p))}</span>`;
+            else diffHtml = `<span class="text-green-600"><i class="fas fa-check"></i> Mos keladi</span>`;
+        }
+        return `
+        <tr class="${r.diff ? (r.diff<0?'bg-red-50':'bg-emerald-50') : ''}">
+            <td class="py-3 px-4">${i+1}</td>
+            <td class="py-3 px-4 font-medium">${escapeHtml(uiText(p.name))}</td>
+            <td class="py-3 px-4"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-1 rounded-lg">${escapeHtml(uiText(p.category))}</span></td>
+            <td class="py-3 px-4 text-right text-slate-500">${p.stock} ${escapeHtml(unitOf(p))}</td>
+            <td class="py-3 px-4 text-right">
+                <input type="number" min="0" step="any" placeholder="-" value="${r.counted===null?'':r.counted}" onchange="setAuditCount(${p.id}, this.value)" class="w-24 text-right px-2 py-1.5 border border-slate-200 rounded-lg">
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">${diffHtml}</td>
+        </tr>`;
+    }).join('') || '<tr><td colspan="6" class="py-8 text-center text-slate-400">Mahsulot topilmadi</td></tr>';
+}
+function exportAuditXlsx() {
+    if(!requireAdmin()) return;
+    const all = auditRows();
+    const rows = [['Nomi','Kategoriya','Tizimda','Sanaldi','Farq','Farq qiymati (tannarxda)']];
+    all.forEach(r => {
+        rows.push([r.p.name, r.p.category, r.p.stock, r.counted===null?'':r.counted, r.diff===null?'':r.diff, r.diff===null?'':roundQty(r.diff*r.p.cost)]);
+    });
+    downloadXlsx(rows, 'Inventarizatsiya', 'santex-inventarizatsiya-' + dayKey(new Date()) + '.xlsx');
+}
+function applyAuditCounts() {
+    if(!requireAdmin()) return;
+    const entries = Object.entries(auditCounts).filter(([id,v]) => v !== null && v !== undefined);
+    if(!entries.length) { showToast('Hali hech qanday mahsulot sanalmagan!', 'error'); return; }
+    const changed = entries.filter(([id,v]) => {
+        const p = db.products.find(x=>x.id==id);
+        return p && roundQty(v - p.stock) !== 0;
+    });
+    if(!changed.length) { showToast('Farq topilmadi, omborda o\'zgartiriladigan narsa yo\'q.', 'info'); return; }
+    if(!confirm(`DIQQAT: ${changed.length} ta mahsulotning tizimdagi qoldig'i SIZ KIRITGAN sanalgan miqdorga o'zgartiriladi. Bu ortga qaytarib bo'lmaydi. Sanoqni to'liq va to'g'ri tekshirgan bo'lsangizgina davom eting. Davom etasizmi?`)) return;
+    const details = [];
+    changed.forEach(([id,v]) => {
+        const p = db.products.find(x=>x.id==id);
+        if(!p) return;
+        const diff = roundQty(v - p.stock);
+        details.push(`${p.name}: ${p.stock} -> ${v} (${diff>0?'+':''}${diff})`);
+        p.stock = v;
+    });
+    logAudit('Inventarizatsiya tasdiqlandi', details.join('; '));
+    saveDB();
+    auditCounts = {};
+    saveAuditCounts();
+    renderAudit();
+    showToast(`${changed.length} ta mahsulotning qoldig'i yangilandi!`);
+}
+
 // ==================== CRM ====================
 function renderCRM() {
     const search = searchKey(document.getElementById('crmSearch').value);
@@ -3002,6 +3182,7 @@ function refreshCurrentPage(auto) {
     if(page==='dashboard') renderDashboard();
     if(page==='pos') initPOS();
     if(page==='inventory') renderInventory();
+    if(page==='audit') renderAudit();
     if(page==='crm') renderCRM();
     if(page==='marketing') renderMarketing();
     if(page==='employees') renderEmployees();
