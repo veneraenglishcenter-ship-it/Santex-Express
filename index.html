@@ -1572,7 +1572,12 @@ function renderCart() {
         updateCartTotals();
         return;
     }
-    container.innerHTML = cart.map((c,i)=>`
+    // Yangi qo'shilgan mahsulot tepada ko'rinishi uchun, ro'yxat teskari
+    // tartibda chiqariladi - indekslar (i) esa haqiqiy `cart` massividagi
+    // o'rnini ko'rsatadi, shunda miqdor o'zgartirish/o'chirish to'g'ri ishlaydi.
+    container.innerHTML = cart.map((c,i)=>i).reverse().map(i=>{
+        const c = cart[i];
+        return `
         <div class="cart-item flex justify-between items-center p-3 bg-slate-50 rounded-xl gap-2">
             <div class="flex-1 min-w-0">
                 <p class="font-medium text-slate-800 text-sm truncate">${escapeHtml(uiText(c.name))}</p>
@@ -1585,7 +1590,8 @@ function renderCart() {
                 <button onclick="removeFromCart(${i})" class="w-9 h-9 rounded-lg bg-red-50 text-red-500 flex items-center justify-center hover:bg-red-100 active:bg-red-200 ml-1"><i class="fas fa-times text-sm"></i></button>
             </div>
         </div>
-    `).join('');
+    `;
+    }).join('');
     updateCartTotals();
 }
 
