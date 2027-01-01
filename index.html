@@ -1118,6 +1118,7 @@ async function enterApp(user) {
         b.classList.toggle('text-white', on);
         b.classList.toggle('text-slate-400', !on);
     });
+    transliterateDom(document.body, getUiScript() === 'cyr');
     setSyncStatus('synced');
     navTo(user.role === 'admin' ? 'dashboard' : 'pos');
     showToast('Xush kelibsiz, ' + user.name + '!');
